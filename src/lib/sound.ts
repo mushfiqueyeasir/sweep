@@ -1,11 +1,11 @@
-// Thunder-themed sound design, synthesised live with the Web Audio API.
+// Thunder-themed sound effects, synthesised live with the Web Audio API.
+// Short cues only: there is deliberately no music or looping bed.
 // No audio files ship with the app: every sound is shaped noise + oscillators.
 
 let ctx: AudioContext | null = null
 let master: GainNode
 let wet: ConvolverNode
 let enabled = true
-let bed: { nodes: (OscillatorNode | AudioBufferSourceNode)[]; gain: GainNode; timers: number[] } | null = null
 
 function noiseBuffer(ac: AudioContext, seconds: number, brown: boolean): AudioBuffer {
   const buf = ac.createBuffer(1, Math.floor(ac.sampleRate * seconds), ac.sampleRate)
@@ -100,7 +100,6 @@ function tone(ac: AudioContext, at: number, type: OscillatorType, from: number, 
 export const sfx = {
   setEnabled(on: boolean) {
     enabled = on
-    if (!on) sfx.stopBed()
   },
 
   /** Tiny static tick for button presses. */
@@ -140,84 +139,4 @@ export const sfx = {
     burst(ac, { at: t + 0.9, dur: 3.2, brown: true, type: 'lowpass', from: 240, to: 50, peak: 0.45, attack: 0.5, reverb: 0.5 })
   },
 
-  /**
-   * The working soundtrack: a warm, slowly opening pad (Dadd9), bright
-   * pentatonic plucks that sparkle like static charge, and a thunder roll
-   * far in the distance every so often. Loops until stopBed().
-   */
-  startBed() {
-    const ac = audio(); if (!ac || bed) return
-    const t = ac.currentTime
-    const gain = ac.createGain()
-    gain.gain.setValueAtTime(0.0001, t)
-    gain.gain.exponentialRampToValueAtTime(1, t + 2.2)
-    gain.connect(master)
-    const send = ac.createGain()
-    send.gain.value = 0.9
-    gain.connect(send).connect(wet)
-
-    // pad: detuned pairs through a breathing low-pass
-    const lp = ac.createBiquadFilter()
-    lp.type = 'lowpass'
-    lp.frequency.value = 950
-    lp.Q.value = 0.6
-    lp.connect(gain)
-    const sweep = ac.createOscillator()
-    sweep.frequency.value = 0.07
-    const sweepDepth = ac.createGain()
-    sweepDepth.gain.value = 420
-    sweep.connect(sweepDepth).connect(lp.frequency)
-    const nodes: (OscillatorNode | AudioBufferSourceNode)[] = [sweep]
-    const voice = (freq: number, type: OscillatorType, level: number, detune: number) => {
-      const o = ac.createOscillator()
-      o.type = type
-      o.frequency.value = freq
-      o.detune.value = detune
-      const g = ac.createGain()
-      g.gain.value = level
-      o.connect(g).connect(lp)
-      nodes.push(o)
-    }
-    for (const f of [146.83, 220.0, 329.63, 369.99]) {
-      voice(f, 'triangle', 0.05, -5)
-      voice(f, 'sine', 0.045, 6)
-    }
-    voice(73.42, 'sine', 0.07, 0)
-    nodes.forEach((n) => n.start(t))
-
-    // sparkle: quiet plucks from D major pentatonic, never the same twice in a row
-    const scale = [587.33, 659.25, 739.99, 880.0, 987.77, 1174.66, 1318.51]
-    let last = -1
-    const pluck = window.setInterval(() => {
-      if (!ctx || Math.random() < 0.3) return
-      let i = Math.floor(Math.random() * scale.length)
-      if (i === last) i = (i + 2) % scale.length
-      last = i
-      const now = ctx.currentTime
-      tone(ctx, now, 'sine', scale[i], scale[i], 0.9, 0.035, 0.9)
-      tone(ctx, now, 'triangle', scale[i] * 2, scale[i] * 2, 0.25, 0.008, 0.6)
-    }, 430)
-
-    // far-off thunder
-    const roll = () => {
-      if (!ctx) return
-      burst(ctx, { at: ctx.currentTime, dur: 3.4, brown: true, type: 'lowpass', from: 230, to: 60, peak: 0.16, attack: 0.5, reverb: 0.8 })
-    }
-    const thunder = window.setInterval(roll, 8500)
-    const first = window.setTimeout(roll, 2600)
-
-    bed = { nodes, gain, timers: [pluck, thunder, first] }
-  },
-
-  stopBed() {
-    if (!bed || !ctx) return
-    const { nodes, gain, timers } = bed
-    bed = null
-    timers.forEach((id) => { window.clearInterval(id); window.clearTimeout(id) })
-    const t = ctx.currentTime
-    gain.gain.cancelScheduledValues(t)
-    gain.gain.setValueAtTime(Math.max(gain.gain.value, 0.0001), t)
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + 1.4)
-    nodes.forEach((n) => n.stop(t + 1.5))
-  },
 }

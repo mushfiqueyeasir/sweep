@@ -69,7 +69,7 @@ export function SettingsView({ cleaner }: { cleaner: Cleaner }) {
         </Section>
 
         <Section title="Preferences">
-          <Row icon={Volume2} title="Thunder sounds" desc="An ambient soundtrack while working, sparks on actions and a thunderclap when a clean finishes."
+          <Row icon={Volume2} title="Sound effects" desc="A spark on actions, a chime when a scan finishes and a thunderclap after a clean. No music."
             checked={o.sound} onChange={() => setOption({ sound: !o.sound })} />
           <Row icon={Radar} title="Scan when the app opens" desc="Starts a scan automatically on launch. Scanning never deletes anything."
             checked={o.autoScan} onChange={() => setOption({ autoScan: !o.autoScan })} />

@@ -74,32 +74,9 @@ export function ResizeGrips() {
 
 /* ------------------------------------------------------------- backdrop */
 
-/** Drifting colour fields behind the glass, so the frosting has something to refract. */
+/** Colour fields behind the panes: one static, painted-once background. */
 export function Backdrop() {
-  const root = useRef<HTMLDivElement>(null)
-
-  useLayoutEffect(() => {
-    if (!root.current || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const ctx = gsap.context(() => {
-      gsap.utils.toArray<HTMLElement>('.gs-orb').forEach((orb, i) => {
-        gsap.to(orb, {
-          x: () => gsap.utils.random(-110, 110), y: () => gsap.utils.random(-70, 70), scale: () => gsap.utils.random(0.85, 1.3),
-          duration: () => gsap.utils.random(7, 12), ease: 'sine.inOut', repeat: -1, yoyo: true, repeatRefresh: true, delay: i * 0.4,
-        })
-      })
-    }, root)
-    return () => ctx.revert()
-  }, [])
-
-  return (
-    <div ref={root} aria-hidden="true" className="backdrop pointer-events-none absolute inset-0 overflow-hidden">
-      <div className="gs-orb absolute top-[-14%] left-[2%] size-[340px] rounded-full bg-[#ffd75e]/40 blur-[70px]" />
-      <div className="gs-orb absolute top-[26%] left-[34%] size-[340px] rounded-full bg-[#c5c0ff]/55 blur-[80px]" />
-      <div className="gs-orb absolute right-[-8%] bottom-[-22%] size-[400px] rounded-full bg-[#ffcf4a]/35 blur-[80px]" />
-      <div className="gs-orb absolute top-[-14%] right-[10%] size-[320px] rounded-full bg-[#b9dcff]/60 blur-[70px]" />
-      <div className="gs-orb absolute bottom-[-14%] left-[20%] size-[300px] rounded-full bg-[#d9d6ff]/55 blur-[70px]" />
-    </div>
-  )
+  return <div aria-hidden="true" className="backdrop pointer-events-none absolute inset-0" />
 }
 
 /* ------------------------------------------------------------ lightning */
@@ -134,10 +111,12 @@ const BOLTS = [
 
 /**
  * Gold lightning etched over the glass pane.
- *  - every bolt carries a pulse of light that travels along it
- *  - GSAP fires whole bolts at random: now and then when idle, constantly while working
- *  - when `strike` changes (a clean just finished) all of them redraw at
+ *  - the glow is a wider, fainter stroke rather than a blur filter
+ *  - one pulse of light at a time travels along a random bolt
+ *  - the storm flickers as a whole on its own layer (opacity only)
+ *  - when `strike` changes (a clean just finished) every bolt redraws at
  *    full power and the pane flashes.
+ * It idles quietly and picks up while the app is working.
  */
 export function Lightning({ busy, strike }: { busy: boolean; strike: number }) {
   const root = useRef<HTMLDivElement>(null)
@@ -148,65 +127,54 @@ export function Lightning({ busy, strike }: { busy: boolean; strike: number }) {
     if (!root.current || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     let alive = true
     const ctx = gsap.context(() => {
-      // travelling pulses
-      gsap.utils.toArray<SVGPathElement>('.gs-pulse').forEach((p, i) => {
-        const len = p.getTotalLength()
-        gsap.set(p, { strokeDasharray: `${len * 0.16} ${len * 1.2}`, strokeDashoffset: len * 0.16 })
-        const run = () => {
-          if (!alive) return
-          gsap.fromTo(p, { strokeDashoffset: len * 0.16, opacity: 1 }, {
-            strokeDashoffset: -len, duration: busyRef.current ? gsap.utils.random(0.5, 0.9) : gsap.utils.random(1.1, 1.9), ease: 'power2.in',
-            onComplete: () => { gsap.set(p, { opacity: 0 }); gsap.delayedCall(busyRef.current ? gsap.utils.random(0.1, 0.8) : gsap.utils.random(1.2, 4.5), run) },
-          })
-        }
-        gsap.delayedCall(0.8 + i * 0.35, run)
-      })
+      const layer = root.current!.querySelector('.gs-storm')
+      const pulses = gsap.utils.toArray<SVGPathElement>('.gs-pulse')
+      const lengths = pulses.map((p) => p.getTotalLength())
+      pulses.forEach((p, i) => gsap.set(p, { strokeDasharray: `${lengths[i] * 0.16} ${lengths[i] * 1.2}`, opacity: 0 }))
 
-      // whole-bolt flickers
-      const bolts = gsap.utils.toArray<SVGGElement>('.gs-bolt')
-      const fire = () => {
+      const pulse = () => {
         if (!alive) return
-        const bolt = gsap.utils.random(bolts)
-        gsap.timeline({ onComplete: () => { gsap.delayedCall(busyRef.current ? gsap.utils.random(0.12, 0.55) : gsap.utils.random(1.4, 4), fire) } })
-          .to(bolt, { opacity: 1, duration: 0.05 })
-          .to(bolt, { opacity: 0.35, duration: 0.07 })
-          .to(bolt, { opacity: 1, duration: 0.05 })
-          .to(bolt, { opacity: 0.62, duration: 1.1, ease: 'power2.out' })
+        const i = Math.floor(Math.random() * pulses.length)
+        gsap.fromTo(pulses[i], { strokeDashoffset: lengths[i] * 0.16, opacity: 1 }, {
+          strokeDashoffset: -lengths[i], duration: busyRef.current ? 0.7 : 1.3, ease: 'power2.in',
+          onComplete: () => {
+            gsap.set(pulses[i], { opacity: 0 })
+            gsap.delayedCall(busyRef.current ? gsap.utils.random(0.4, 1.1) : gsap.utils.random(3, 7), pulse)
+          },
+        })
       }
-      gsap.delayedCall(1.4, fire)
-
-      // the storm draws itself in on launch
-      gsap.from('.gs-bolt-core', { strokeDashoffset: 1, duration: 1.3, ease: 'power2.out', stagger: 0.12, delay: 0.5 })
+      const flicker = () => {
+        if (!alive) return
+        gsap.timeline({ onComplete: () => { gsap.delayedCall(busyRef.current ? gsap.utils.random(0.8, 2) : gsap.utils.random(5, 11), flicker) } })
+          .to(layer, { opacity: 1, duration: 0.05 })
+          .to(layer, { opacity: 0.45, duration: 0.07 })
+          .to(layer, { opacity: 1, duration: 0.05 })
+          .to(layer, { opacity: 0.7, duration: 0.9, ease: 'power2.out' })
+      }
+      gsap.delayedCall(1.6, pulse)
+      gsap.delayedCall(3, flicker)
     }, root)
     return () => { alive = false; ctx.revert() }
   }, [])
 
   return (
     <div ref={root} aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]">
-      <svg className="absolute inset-0 size-full" viewBox="0 0 850 576" preserveAspectRatio="xMidYMid slice">
-        <defs>
-          <filter id="bolt-glow" x="-20%" y="-20%" width="140%" height="140%">
-            <feGaussianBlur stdDeviation="4" />
-          </filter>
-        </defs>
+      <svg className="gs-storm absolute inset-0 size-full" style={{ opacity: 0.7, willChange: 'opacity' }} viewBox="0 0 850 576" preserveAspectRatio="xMidYMid slice">
         {BOLTS.map((b, i) => (
-          <g key={i} className="gs-bolt" opacity="0.62">
-            <path d={b.d} fill="none" stroke="#ffc61a" strokeWidth={b.w * 3.2} strokeLinecap="round" strokeLinejoin="round" filter="url(#bolt-glow)" opacity="0.9" />
-            <path className="gs-bolt-core" d={b.d} pathLength={1} strokeDasharray="1 1" fill="none" stroke="#ffe27a" strokeWidth={b.w * 1.15} strokeLinecap="round" strokeLinejoin="round" />
+          <g key={i} fill="none" strokeLinecap="round" strokeLinejoin="round">
+            <path d={b.d} stroke="#ffc61a" strokeOpacity="0.16" strokeWidth={b.w * 7} />
+            <path d={b.d} stroke="#ffc61a" strokeOpacity="0.3" strokeWidth={b.w * 3.2} />
+            <path d={b.d} stroke="#ffe27a" strokeWidth={b.w * 1.15} />
           </g>
         ))}
         {BOLTS.map((b, i) => (
-          <path
-            key={`p${i}`} className="gs-pulse" d={b.d} fill="none" stroke="#ffffff" strokeWidth={b.w * 1.9} strokeLinecap="round" strokeLinejoin="round" opacity="0"
-            style={{ filter: 'drop-shadow(0 0 6px #ffc61a) drop-shadow(0 0 14px #ffb300)' }}
-          />
+          <path key={`p${i}`} className="gs-pulse" d={b.d} fill="none" stroke="#ffffff" strokeWidth={b.w * 2} strokeLinecap="round" strokeLinejoin="round" opacity="0" />
         ))}
 
         {strike > 0 && BOLTS.map((b, i) => (
           <motion.path
             key={`${strike}-${i}`}
-            d={b.d} fill="none" stroke="#fff3b0" strokeWidth={b.w * 2.4} strokeLinecap="round" strokeLinejoin="round"
-            style={{ filter: 'drop-shadow(0 0 10px #ffc61a) drop-shadow(0 0 26px #ffb300)' }}
+            d={b.d} fill="none" stroke="#fff3b0" strokeWidth={b.w * 2.6} strokeLinecap="round" strokeLinejoin="round"
             initial={{ pathLength: 0, opacity: 1 }}
             animate={{ pathLength: 1, opacity: [1, 1, 0.2, 0.9, 0] }}
             transition={{ pathLength: { duration: 0.22, delay: i * 0.04, ease: 'easeOut' }, opacity: { duration: 1.2, delay: i * 0.04, times: [0, 0.3, 0.42, 0.55, 1] } }}

@@ -57,10 +57,6 @@ export function BoltButton({ onClick, disabled, children }: { onClick: () => voi
     const still = reduceMotion()
     const ctx = gsap.context(() => {
       gsap.from(el, { scale: 0.6, opacity: 0, duration: 0.9, ease: 'elastic.out(1, 0.55)', delay: 0.25 })
-      if (still) return
-      gsap.to(el, { '--glow': 0.95, duration: 1.4, repeat: -1, yoyo: true, ease: 'sine.inOut' })
-      gsap.fromTo('.shine', { xPercent: -160 }, { xPercent: 460, duration: 1.1, ease: 'power2.inOut', repeat: -1, repeatDelay: 2.6, delay: 1.2 })
-      gsap.to('.cta-arrow', { x: 5, duration: 0.7, repeat: -1, yoyo: true, ease: 'sine.inOut' })
     }, el)
 
     const xTo = gsap.quickTo(el, 'x', { duration: 0.5, ease: 'power3.out' })

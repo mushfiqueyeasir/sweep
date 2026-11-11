@@ -36,6 +36,25 @@ export default function App() {
 
   useEffect(() => { sfx.setEnabled(options.sound) }, [options.sound])
 
+  // In the background or minimised, stop animating altogether.
+  useEffect(() => {
+    const sync = () => {
+      const asleep = document.hidden || !document.hasFocus()
+      document.documentElement.toggleAttribute('data-asleep', asleep)
+      if (asleep) gsap.globalTimeline.pause()
+      else gsap.globalTimeline.resume()
+    }
+    sync()
+    window.addEventListener('blur', sync)
+    window.addEventListener('focus', sync)
+    document.addEventListener('visibilitychange', sync)
+    return () => {
+      window.removeEventListener('blur', sync)
+      window.removeEventListener('focus', sync)
+      document.removeEventListener('visibilitychange', sync)
+    }
+  }, [])
+
   // Opening sequence: the panes drop in and settle, the nav cascades.
   const shell = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
@@ -49,17 +68,16 @@ export default function App() {
     return () => ctx.revert()
   }, [])
 
-  // Score the run: spark on start, storm bed while working, thunder at the end.
+  // Sound cues: a spark when work starts, a chime when the scan lands, thunder at the end.
+  // Nothing plays while it is working.
   useEffect(() => {
     const prev = prevStage.current
     prevStage.current = stage
     if (prev === stage) return
     if (stage === 'scanning' || stage === 'cleaning') {
       sfx.zap()
-      sfx.startBed()
       return
     }
-    sfx.stopBed()
     if (stage === 'scanned') sfx.chime()
     if (stage === 'done') {
       sfx.thunder()
