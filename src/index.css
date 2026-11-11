@@ -7,7 +7,7 @@ html, body, #root { height: 100%; }
 body {
   margin: 0;
   overflow: hidden;
-  background: #eef0f5;
+  background: transparent;
   color: #1b1e28;
   font-family: 'Inter Variable', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
   font-feature-settings: 'cv11', 'ss01', 'tnum';

@@ -5,6 +5,8 @@ contextBridge.exposeInMainWorld('sweep', {
   minimize: () => ipcRenderer.send('win:minimize'),
   toggleMaximize: () => ipcRenderer.send('win:toggleMaximize'),
   close: () => ipcRenderer.send('win:close'),
+  resizeStart: (edge) => ipcRenderer.send('win:resizeStart', edge),
+  resizeEnd: () => ipcRenderer.send('win:resizeEnd'),
   onWindowState: (cb) => {
     const fn = (_e, s) => cb(s)
     ipcRenderer.on('win:state', fn)

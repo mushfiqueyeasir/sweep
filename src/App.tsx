@@ -4,7 +4,8 @@ import { AnimatePresence, motion } from 'motion/react'
 import { sfx } from './lib/sound'
 import { useCleaner } from './lib/useCleaner'
 import { AboutView } from './components/AboutView'
-import { Backdrop, Lightning, WindowControls } from './components/Chrome'
+import { Backdrop, Lightning, ResizeGrips, WindowControls } from './components/Chrome'
+import { bridge } from './lib/bridge'
 import { ConfirmDialog } from './components/ConfirmDialog'
 import { HomeView } from './components/HomeView'
 import { SettingsView } from './components/SettingsView'
@@ -16,6 +17,8 @@ export default function App() {
   const [view, setView] = useState<View>('home')
   const [confirming, setConfirming] = useState(false)
   const [strike, setStrike] = useState(0)
+  const [maximized, setMaximized] = useState(false)
+  useEffect(() => bridge.onWindowState((s) => setMaximized(s.maximized)), [])
   const prevStage = useRef(stage)
   const autoScanned = useRef(false)
 
@@ -66,7 +69,18 @@ export default function App() {
   }, [stage])
 
   return (
-    <div ref={shell} className="relative flex h-full gap-3 overflow-hidden p-3 max-md:flex-col max-md:gap-2 max-md:p-2">
+    // The window is transparent: this padded wrapper is the (invisible) margin
+    // that holds the shadow and the resize grips, and the shell inside it is
+    // the app's real, rounded outline.
+    <div className={maximized ? 'relative h-full' : 'relative h-full p-2'}>
+      {!maximized && <ResizeGrips />}
+    <div
+      ref={shell}
+      className={
+        'relative flex h-full gap-3 overflow-hidden p-3 max-md:flex-col max-md:gap-2 max-md:p-2 ' +
+        (maximized ? '' : 'rounded-[42px] shadow-[0_6px_18px_-4px_rgb(20_24_50/0.4),0_0_0_1px_rgb(255_255_255/0.55)] max-md:rounded-[32px]')
+      }
+    >
       <Backdrop />
       <WindowControls />
       <Sidebar view={view} onView={setView} cleaner={cleaner} />
@@ -92,6 +106,7 @@ export default function App() {
       <AnimatePresence>
         {confirming && <ConfirmDialog key="confirm" cleaner={cleaner} onClose={() => setConfirming(false)} />}
       </AnimatePresence>
+    </div>
     </div>
   )
 }

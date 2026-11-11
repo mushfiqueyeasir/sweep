@@ -1,7 +1,7 @@
 // Sweep - Electron main process.
 // Owns the window and runs cleanup.ps1 in "-AppMode", relaying its JSON
 // event stream to the renderer.
-const { app, BrowserWindow, ipcMain, shell, dialog } = require('electron')
+const { app, BrowserWindow, ipcMain, shell, dialog, screen } = require('electron')
 const { spawn, execFile } = require('node:child_process')
 const path = require('node:path')
 const fs = require('node:fs')
@@ -45,11 +45,17 @@ function createWindow() {
   win = new BrowserWindow({
     width: 1060,
     height: 600,
-    minWidth: 340,
-    minHeight: 480,
+    minWidth: 356,
+    minHeight: 496,
     frame: false,
     show: false,
-    backgroundColor: '#eef0f5',
+    // Transparent so the window's real outline is the rounded shell drawn by
+    // the page, not a square. Resize and maximize are handled below because
+    // Windows gives transparent windows neither.
+    transparent: true,
+    backgroundColor: '#00000000',
+    hasShadow: false,
+    maximizable: false,
     title: 'Sweep',
     icon: path.join(__dirname, 'icon.png'),
     webPreferences: {
@@ -61,8 +67,7 @@ function createWindow() {
   })
 
   win.once('ready-to-show', () => win && win.show())
-  win.on('maximize', () => win && win.webContents.send('win:state', { maximized: true }))
-  win.on('unmaximize', () => win && win.webContents.send('win:state', { maximized: false }))
+  win.on('blur', stopResize)
   win.on('closed', () => { win = null })
 
   // Never navigate away or open child windows inside the app.
@@ -87,11 +92,48 @@ function killChild() {
 
 // ---------------------------------------------------------------- IPC: window
 ipcMain.on('win:minimize', () => win && win.minimize())
+// --- maximize: fill the display's work area, remember where we were ---------
+let restoreBounds = null
 ipcMain.on('win:toggleMaximize', () => {
   if (!win) return
-  if (win.isMaximized()) win.unmaximize()
-  else win.maximize()
+  stopResize()
+  if (restoreBounds) {
+    win.setBounds(restoreBounds)
+    restoreBounds = null
+  } else {
+    restoreBounds = win.getBounds()
+    win.setBounds(screen.getDisplayMatching(restoreBounds).workArea)
+  }
+  win.webContents.send('win:state', { maximized: !!restoreBounds })
 })
+
+// --- resize: the page's edge grips tell us which edge is held; we follow the
+// cursor until it is released.
+let resizeTimer = null
+function stopResize() {
+  if (resizeTimer) clearInterval(resizeTimer)
+  resizeTimer = null
+}
+ipcMain.on('win:resizeStart', (_e, edge) => {
+  if (!win || restoreBounds || !/^(n|s|e|w|ne|nw|se|sw)$/.test(String(edge))) return
+  stopResize()
+  const start = win.getBounds()
+  const from = screen.getCursorScreenPoint()
+  const [minW, minH] = win.getMinimumSize()
+  resizeTimer = setInterval(() => {
+    if (!win || win.isDestroyed()) return stopResize()
+    const at = screen.getCursorScreenPoint()
+    const dx = at.x - from.x
+    const dy = at.y - from.y
+    let { x, y, width, height } = start
+    if (edge.includes('e')) width = Math.max(minW, start.width + dx)
+    if (edge.includes('s')) height = Math.max(minH, start.height + dy)
+    if (edge.includes('w')) { width = Math.max(minW, start.width - dx); x = start.x + start.width - width }
+    if (edge.includes('n')) { height = Math.max(minH, start.height - dy); y = start.y + start.height - height }
+    win.setBounds({ x, y, width, height })
+  }, 16)
+})
+ipcMain.on('win:resizeEnd', stopResize)
 ipcMain.on('win:close', () => win && win.close())
 
 // ---------------------------------------------------------------- IPC: system

@@ -37,6 +37,41 @@ function Caption({ label, danger, onClick, children }: { label: string; danger?:
   )
 }
 
+/* -------------------------------------------------------- resize grips */
+
+const GRIPS = [
+  ['n', 'inset-x-7 top-0 h-3 cursor-ns-resize'],
+  ['s', 'inset-x-7 bottom-0 h-3 cursor-ns-resize'],
+  ['w', 'inset-y-7 left-0 w-3 cursor-ew-resize'],
+  ['e', 'inset-y-7 right-0 w-3 cursor-ew-resize'],
+  ['nw', 'top-0 left-0 size-7 cursor-nwse-resize'],
+  ['se', 'right-0 bottom-0 size-7 cursor-nwse-resize'],
+  ['ne', 'top-0 right-0 size-7 cursor-nesw-resize'],
+  ['sw', 'bottom-0 left-0 size-7 cursor-nesw-resize'],
+] as const
+
+/**
+ * Invisible edges and corners that resize the window. The window is
+ * transparent (so it can have real rounded corners), which means Windows
+ * provides no resize border of its own.
+ */
+export function ResizeGrips() {
+  return (
+    <>
+      {GRIPS.map(([edge, cls]) => (
+        <div
+          key={edge}
+          className={`no-drag absolute z-[80] ${cls}`}
+          onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); bridge.resizeStart(edge) }}
+          onPointerUp={() => bridge.resizeEnd()}
+          onPointerCancel={() => bridge.resizeEnd()}
+          onLostPointerCapture={() => bridge.resizeEnd()}
+        />
+      ))}
+    </>
+  )
+}
+
 /* ------------------------------------------------------------- backdrop */
 
 /** Drifting colour fields behind the glass, so the frosting has something to refract. */

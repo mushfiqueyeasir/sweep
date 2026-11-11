@@ -24,7 +24,7 @@ function createMock(): Bridge {
   const clear = () => { timers.forEach((t) => window.clearTimeout(t)); timers = [] }
 
   return {
-    minimize() {}, toggleMaximize() {}, close() {},
+    minimize() {}, toggleMaximize() {}, close() {}, resizeStart() {}, resizeEnd() {},
     onWindowState: () => () => {},
     info: async () => ({
       isAdmin: false,

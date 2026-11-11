@@ -36,6 +36,8 @@ export interface Bridge {
   minimize(): void
   toggleMaximize(): void
   close(): void
+  resizeStart(edge: string): void
+  resizeEnd(): void
   onWindowState(cb: (s: { maximized: boolean }) => void): () => void
   info(): Promise<SysInfo>
   elevate(): Promise<boolean>
