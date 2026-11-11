@@ -1,10 +1,10 @@
 {
   "name": "sweep",
   "productName": "Sweep",
-  "version": "1.0.4",
-  "description": "Sweep - one-click developer disk cleanup for Windows",
-  "author": "Sweep",
-  "license": "MIT",
+  "version": "1.0.5",
+  "description": "Sweep - one-click disk cleanup for Windows, by Reverb Solution",
+  "author": "Reverb Solution",
+  "license": "UNLICENSED",
   "private": true,
   "main": "electron/main.cjs",
   "scripts": {
@@ -87,6 +87,8 @@
       "uninstallerIcon": "build/icon.ico",
       "shortcutName": "Sweep",
       "createStartMenuShortcut": true
-    }
-  }
+    },
+    "copyright": "Copyright © 2026 Reverb Solution. All rights reserved."
+  },
+  "homepage": "https://www.sweep.reverbsolution.com"
 }

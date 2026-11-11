@@ -43,7 +43,8 @@
     .\cleanup.ps1 -IncludeNodeModules -SkipConfirmation
     Unattended deep cleanup including node_modules folders.
 .NOTES
-    Author : Cleanup Utility
+    Author : Reverb Solution
+    Copyright (c) Reverb Solution. All rights reserved.
     Target : Windows 11 (PowerShell 5.1+)
 #>
 

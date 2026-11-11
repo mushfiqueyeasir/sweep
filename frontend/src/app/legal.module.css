@@ -1,0 +1,158 @@
+/* Shared by /privacy, /terms and the 404 page. */
+
+.main {
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 72px 24px 96px;
+  font-family: var(--font-sans), system-ui, -apple-system, 'Segoe UI', sans-serif;
+  color: #1b1e28;
+  line-height: 1.65;
+}
+
+.eyebrow {
+  margin: 0 0 12px;
+  font-family: var(--font-mono), ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #5f6575;
+}
+
+.title {
+  margin: 0;
+  font-size: clamp(32px, 5vw, 44px);
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+.updated {
+  margin: 14px 0 0;
+  font-size: 14px;
+  color: #5f6575;
+}
+
+.lede {
+  margin: 28px 0 0;
+  font-size: 18px;
+  color: #1b1e28;
+}
+
+.section {
+  margin-top: 40px;
+}
+
+.section h2 {
+  margin: 0 0 10px;
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.section p {
+  margin: 0 0 12px;
+  font-size: 16px;
+  color: #3a3f4d;
+}
+
+.section ul {
+  margin: 0 0 12px;
+  padding-left: 22px;
+  font-size: 16px;
+  color: #3a3f4d;
+}
+
+.section li {
+  margin-bottom: 6px;
+}
+
+.main a {
+  color: #1b1e28;
+  text-decoration: underline;
+  text-decoration-color: #f5a800;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
+.main a:hover {
+  text-decoration-color: #1b1e28;
+}
+
+.main a:focus-visible {
+  outline: 2px solid #f5a800;
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+/* 404 */
+
+.notFound {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 48px 24px;
+  text-align: center;
+  font-family: var(--font-sans), system-ui, -apple-system, 'Segoe UI', sans-serif;
+  color: #1b1e28;
+  background: #eef0f5;
+}
+
+.mark {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin-bottom: 8px;
+  border-radius: 18px;
+  background: #ffffff;
+  border: 1px solid #cfd3df;
+}
+
+.code {
+  margin: 0;
+  font-family: var(--font-mono), ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  color: #5f6575;
+}
+
+.notFound h1 {
+  margin: 0;
+  font-size: clamp(28px, 5vw, 40px);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
+.notFound p {
+  margin: 0;
+  max-width: 420px;
+  color: #5f6575;
+}
+
+.homeLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 14px;
+  padding: 0 22px;
+  border-radius: 999px;
+  background: #1b1e28;
+  color: #ffffff;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.homeLink:hover {
+  background: #2a2e3c;
+}
+
+.homeLink:focus-visible {
+  outline: 2px solid #f5a800;
+  outline-offset: 3px;
+}

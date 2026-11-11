@@ -1,0 +1,111 @@
+import { categories, faq, features, steps } from '@/content/product'
+import { absoluteUrl, site } from '@/lib/site'
+
+const home = absoluteUrl('/')
+const download = absoluteUrl(site.downloadPath)
+
+const facts = [
+  `Price: ${site.price}`,
+  `Platform: ${site.platform}`,
+  `Current version: ${site.version}`,
+  `Download size: about ${site.downloadSize}`,
+  `Publisher: ${site.company.name} (${site.company.url})`,
+]
+
+const safetyFeature = features.find((f) => f.title === 'Safe by design')
+const scanFeature = features.find((f) => f.title === 'Scan first, clean second')
+
+/** Short index in the llmstxt.org format. */
+export function buildLlmsTxt(): string {
+  const lines = [
+    `# ${site.name}`,
+    '',
+    `> ${site.description}`,
+    '',
+    `${site.name} (${site.tagline}) is made by ${site.company.name}. ${facts.slice(0, 4).join('. ')}.`,
+    '',
+    '## Product overview',
+    '',
+    `- [${site.name} home page](${home}): ${site.shortDescription}`,
+    `- [Full product description](${absoluteUrl('/llms-full.txt')}): Everything on the site as plain Markdown, including every FAQ answer.`,
+    '',
+    '## What it cleans',
+    '',
+    ...categories.map((c) => `- [${c.title}](${absoluteUrl('/#cleans')}): ${c.desc}`),
+    '',
+    '## Safety',
+    '',
+    ...[scanFeature, safetyFeature]
+      .filter((f) => f !== undefined)
+      .map((f) => `- [${f.title}](${absoluteUrl('/#safety')}): ${f.desc}`),
+    `- [Privacy](${absoluteUrl('/privacy')}): ${site.name} runs entirely on your PC and does not upload files, file names or scan results.`,
+    '',
+    '## Download',
+    '',
+    `- [Download ${site.name} for Windows](${download}): Redirects to the installer for version ${site.version}. ${site.price}, ${site.platform}.`,
+    '',
+    '## FAQ',
+    '',
+    ...faq.map((item) => `- [${item.q}](${absoluteUrl('/#faq')}): ${item.a}`),
+    '',
+    '## Company and legal',
+    '',
+    `- [${site.company.name}](${site.company.url}): The company that builds and maintains ${site.name}.`,
+    `- [Privacy policy](${absoluteUrl('/privacy')}): What ${site.name} and this website do and do not collect.`,
+    `- [Terms of use](${absoluteUrl('/terms')}): Licence, warranty disclaimer and ownership.`,
+    '',
+  ]
+  return lines.join('\n')
+}
+
+/** Full plain-Markdown product description and complete FAQ. */
+export function buildLlmsFullTxt(): string {
+  const lines = [
+    `# ${site.name}`,
+    '',
+    `> ${site.description}`,
+    '',
+    `**${site.headline}.** ${site.tagline}.`,
+    '',
+    '## Key facts',
+    '',
+    `- Name: ${site.name}`,
+    ...facts.map((f) => `- ${f}`),
+    `- Website: ${home}`,
+    `- Download: ${download}`,
+    '',
+    '## What it cleans',
+    '',
+    ...categories.map((c) => `- **${c.title}**: ${c.desc}`),
+    '',
+    '## Features',
+    '',
+    ...features.flatMap((f) => [`### ${f.title}`, '', f.desc, '']),
+    '## How it works',
+    '',
+    ...steps.map((s, i) => `${i + 1}. **${s.title}**: ${s.desc}`),
+    '',
+    '## Frequently asked questions',
+    '',
+    ...faq.flatMap((item) => [`### ${item.q}`, '', item.a, '']),
+    '## Privacy',
+    '',
+    `${site.name} runs entirely on your PC. It does not upload files, file names or scan results, it has no account, and it has no telemetry. Details: ${absoluteUrl('/privacy')}`,
+    '',
+    '## Terms',
+    '',
+    `${site.name} is provided as-is, without warranty. Cleaning permanently deletes files. ${site.name} is owned by ${site.company.name}; all rights reserved. Details: ${absoluteUrl('/terms')}`,
+    '',
+    '## Company',
+    '',
+    `${site.name} is built and maintained by ${site.company.name}: ${site.company.url}`,
+    '',
+  ]
+  return lines.join('\n')
+}
+
+export const plainTextHeaders = {
+  'Content-Type': 'text/plain; charset=utf-8',
+  'Cache-Control': 'public, max-age=0, s-maxage=86400, must-revalidate',
+  'X-Content-Type-Options': 'nosniff',
+} as const

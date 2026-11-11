@@ -34,6 +34,7 @@ export function AboutView({ cleaner }: { cleaner: Cleaner }) {
           <div>
             <h1 className="text-[clamp(24px,5vw,30px)] leading-tight font-semibold tracking-tight">Sweep</h1>
             <p className="text-sm text-soft">Version {info?.version ?? '1.0.0'} · One-click disk cleanup for Windows</p>
+            <p className="text-[13px] text-dim">A product of Reverb Solution</p>
           </div>
         </header>
 
@@ -107,6 +108,8 @@ export function AboutView({ cleaner }: { cleaner: Cleaner }) {
             {shortcut && <span role="status" className="text-[13px] text-ink">{shortcut}</span>}
           </div>
         </Glass>
+
+        <p className="pb-1 text-center text-xs text-soft">© {new Date().getFullYear()} Reverb Solution. All rights reserved.</p>
       </motion.div>
     </div>
   )

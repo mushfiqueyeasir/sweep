@@ -198,7 +198,7 @@ ipcMain.handle('sys:createShortcut', async () => {
     const ok = shell.writeShortcutLink(link, fs.existsSync(link) ? 'replace' : 'create', {
       target,
       cwd: path.dirname(target),
-      description: 'Sweep - one-click disk cleanup',
+      description: 'Sweep - one-click disk cleanup, by Reverb Solution',
       icon: target,
       iconIndex: 0,
       appUserModelId: APP_ID,

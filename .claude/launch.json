@@ -2,9 +2,24 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "sweep-ui",
+      "name": "sweep-site",
       "runtimeExecutable": "node",
-      "runtimeArgs": ["node_modules/vite/bin/vite.js"],
+      "runtimeArgs": [
+        "frontend/node_modules/next/dist/bin/next",
+        "dev",
+        "frontend",
+        "-p",
+        "3210"
+      ],
+      "port": 3210
+    },
+    {
+      "name": "sweep-app-ui",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "app/node_modules/vite/bin/vite.js",
+        "app"
+      ],
       "port": 5183
     }
   ]
