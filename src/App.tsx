@@ -1,0 +1,97 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import gsap from 'gsap'
+import { AnimatePresence, motion } from 'motion/react'
+import { sfx } from './lib/sound'
+import { useCleaner } from './lib/useCleaner'
+import { AboutView } from './components/AboutView'
+import { Backdrop, Lightning, WindowControls } from './components/Chrome'
+import { ConfirmDialog } from './components/ConfirmDialog'
+import { HomeView } from './components/HomeView'
+import { SettingsView } from './components/SettingsView'
+import { Sidebar, type View } from './components/Sidebar'
+
+export default function App() {
+  const cleaner = useCleaner()
+  const { stage, options } = cleaner.state
+  const [view, setView] = useState<View>('home')
+  const [confirming, setConfirming] = useState(false)
+  const [strike, setStrike] = useState(0)
+  const prevStage = useRef(stage)
+  const autoScanned = useRef(false)
+
+  // Scan on launch, like the mockup: open the app, see what you can reclaim.
+  useEffect(() => {
+    if (!options.autoScan) return
+    const id = window.setTimeout(() => {
+      if (autoScanned.current) return
+      autoScanned.current = true
+      void cleaner.scan()
+    }, 700)
+    return () => window.clearTimeout(id)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  useEffect(() => { sfx.setEnabled(options.sound) }, [options.sound])
+
+  // Opening sequence: the panes drop in and settle, the nav cascades.
+  const shell = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (!shell.current || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const ctx = gsap.context(() => {
+      gsap.timeline({ defaults: { ease: 'power4.out' } })
+        .from('.gs-sidebar', { x: -70, opacity: 0, rotateY: 25, duration: 1.1, transformPerspective: 900 })
+        .from('.gs-pane', { y: 40, opacity: 0, scale: 0.96, duration: 1.1 }, 0.08)
+        .from('.gs-nav', { x: -24, opacity: 0, duration: 0.7, stagger: 0.08 }, 0.35)
+    }, shell)
+    return () => ctx.revert()
+  }, [])
+
+  // Score the run: spark on start, storm bed while working, thunder at the end.
+  useEffect(() => {
+    const prev = prevStage.current
+    prevStage.current = stage
+    if (prev === stage) return
+    if (stage === 'scanning' || stage === 'cleaning') {
+      sfx.zap()
+      sfx.startBed()
+      return
+    }
+    sfx.stopBed()
+    if (stage === 'scanned') sfx.chime()
+    if (stage === 'done') {
+      sfx.thunder()
+      setStrike((n) => n + 1)
+      setView('home')
+    }
+  }, [stage])
+
+  return (
+    <div ref={shell} className="relative flex h-full gap-3 overflow-hidden p-3">
+      <Backdrop />
+      <WindowControls />
+      <Sidebar view={view} onView={setView} cleaner={cleaner} />
+
+      <main className="gs-pane glass relative z-10 min-w-0 flex-1 overflow-hidden rounded-[30px]">
+        <Lightning busy={cleaner.busy} strike={strike} />
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={view}
+            className="relative h-full"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6, transition: { duration: 0.12 } }}
+            transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+          >
+            {view === 'home' && <HomeView cleaner={cleaner} onAskClean={() => setConfirming(true)} />}
+            {view === 'settings' && <SettingsView cleaner={cleaner} />}
+            {view === 'about' && <AboutView cleaner={cleaner} />}
+          </motion.div>
+        </AnimatePresence>
+      </main>
+
+      <AnimatePresence>
+        {confirming && <ConfirmDialog key="confirm" cleaner={cleaner} onClose={() => setConfirming(false)} />}
+      </AnimatePresence>
+    </div>
+  )
+}

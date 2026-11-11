@@ -1,0 +1,263 @@
+// Sweep - Electron main process.
+// Owns the window and runs cleanup.ps1 in "-AppMode", relaying its JSON
+// event stream to the renderer.
+const { app, BrowserWindow, ipcMain, shell, dialog } = require('electron')
+const { spawn, execFile } = require('node:child_process')
+const path = require('node:path')
+const fs = require('node:fs')
+
+const isDev = !app.isPackaged
+const APP_ID = 'dev.sweep.cleaner'
+// Gives the taskbar button its own identity and icon (and lets it be pinned).
+app.setAppUserModelId(APP_ID)
+const POWERSHELL = path.join(
+  process.env.SystemRoot || 'C:\\Windows',
+  'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe',
+)
+
+/** @type {BrowserWindow | null} */
+let win = null
+/** @type {import('node:child_process').ChildProcess | null} */
+let child = null
+let childIsLive = false
+let cancelled = false
+
+function scriptPath() {
+  return isDev
+    ? path.join(__dirname, '..', 'cleanup.ps1')
+    : path.join(process.resourcesPath, 'cleanup.ps1')
+}
+
+// Run a short PowerShell snippet and resolve its stdout.
+function runPs(command, timeout = 20000) {
+  const encoded = Buffer.from(command, 'utf16le').toString('base64')
+  return new Promise((resolve, reject) => {
+    execFile(
+      POWERSHELL,
+      ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded],
+      { windowsHide: true, timeout, maxBuffer: 4 * 1024 * 1024 },
+      (err, stdout) => (err ? reject(err) : resolve(String(stdout).trim())),
+    )
+  })
+}
+
+function createWindow() {
+  win = new BrowserWindow({
+    width: 1060,
+    height: 600,
+    minWidth: 940,
+    minHeight: 560,
+    frame: false,
+    show: false,
+    backgroundColor: '#eef0f5',
+    title: 'Sweep',
+    icon: path.join(__dirname, 'icon.png'),
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  })
+
+  win.once('ready-to-show', () => win && win.show())
+  win.on('maximize', () => win && win.webContents.send('win:state', { maximized: true }))
+  win.on('unmaximize', () => win && win.webContents.send('win:state', { maximized: false }))
+  win.on('closed', () => { win = null })
+
+  // Never navigate away or open child windows inside the app.
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  win.webContents.on('will-navigate', (e) => e.preventDefault())
+
+  const devUrl = process.env.SWEEP_DEV_URL
+  if (isDev && devUrl) win.loadURL(devUrl)
+  else win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'))
+}
+
+function send(evt) {
+  if (win && !win.isDestroyed()) win.webContents.send('run:event', evt)
+}
+
+function killChild() {
+  if (!child || child.pid == null) return
+  try {
+    spawn('taskkill', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true })
+  } catch { /* already gone */ }
+}
+
+// ---------------------------------------------------------------- IPC: window
+ipcMain.on('win:minimize', () => win && win.minimize())
+ipcMain.on('win:toggleMaximize', () => {
+  if (!win) return
+  if (win.isMaximized()) win.unmaximize()
+  else win.maximize()
+})
+ipcMain.on('win:close', () => win && win.close())
+
+// ---------------------------------------------------------------- IPC: system
+ipcMain.handle('sys:info', async () => {
+  const cmd = `
+$id  = [Security.Principal.WindowsIdentity]::GetCurrent()
+$adm = (New-Object Security.Principal.WindowsPrincipal($id)).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+$d = @(Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3' | ForEach-Object {
+  @{ root = $_.DeviceID; label = [string]$_.VolumeName; size = [int64]$_.Size; free = [int64]$_.FreeSpace } })
+@{ isAdmin = [bool]$adm; drives = $d } | ConvertTo-Json -Compress -Depth 4`
+  try {
+    const info = JSON.parse(await runPs(cmd))
+    return {
+      isAdmin: !!info.isAdmin,
+      drives: Array.isArray(info.drives) ? info.drives : [info.drives].filter(Boolean),
+      version: app.getVersion(),
+    }
+  } catch (err) {
+    return { isAdmin: false, drives: [], version: app.getVersion(), error: String(err && err.message) }
+  }
+})
+
+// Relaunch the app elevated (UAC prompt). Resolves false if the user declines.
+ipcMain.handle('sys:elevate', async () => {
+  const q = (s) => `'${String(s).replace(/'/g, "''")}'`
+  const args = process.argv.slice(1).map(q).join(',')
+  const cmd =
+    `try { Start-Process -FilePath ${q(process.execPath)} ` +
+    (args ? `-ArgumentList ${args} ` : '') +
+    `-Verb RunAs -ErrorAction Stop; 'ok' } catch { 'declined' }`
+  try {
+    const out = await runPs(cmd, 120000)
+    if (out.includes('ok')) {
+      app.releaseSingleInstanceLock()
+      app.quit()
+      return true
+    }
+  } catch { /* fall through */ }
+  return false
+})
+
+ipcMain.handle('sys:pickFolders', async () => {
+  if (!win) return []
+  const res = await dialog.showOpenDialog(win, {
+    title: 'Choose project folders to scan',
+    properties: ['openDirectory', 'multiSelections'],
+  })
+  return res.canceled ? [] : res.filePaths
+})
+
+// The real .exe to point shortcuts at. The portable build runs from a temp
+// unpack folder, so it exposes the original file through this variable.
+function launchTarget() {
+  return process.env.PORTABLE_EXECUTABLE_FILE || process.execPath
+}
+
+ipcMain.handle('sys:createShortcut', async () => {
+  if (isDev) return { ok: false, error: 'Shortcuts are created from the built app, not the dev build.' }
+  try {
+    const target = launchTarget()
+    const link = path.join(app.getPath('desktop'), 'Sweep.lnk')
+    const ok = shell.writeShortcutLink(link, fs.existsSync(link) ? 'replace' : 'create', {
+      target,
+      cwd: path.dirname(target),
+      description: 'Sweep - one-click disk cleanup',
+      icon: target,
+      iconIndex: 0,
+      appUserModelId: APP_ID,
+    })
+    return ok ? { ok: true, path: link } : { ok: false, error: 'Windows refused to create the shortcut.' }
+  } catch (err) {
+    return { ok: false, error: String(err && err.message) }
+  }
+})
+
+ipcMain.handle('sys:openPath', async (_e, target) => {
+  if (typeof target !== 'string' || !fs.existsSync(target)) return false
+  // Only ever open log files / folders - never executables.
+  const ok = fs.statSync(target).isDirectory() || /\.(log|txt)$/i.test(target)
+  if (!ok) return false
+  await shell.openPath(target)
+  return true
+})
+
+// ---------------------------------------------------------------- IPC: run
+const PHASE_KEYS = ['system', 'update', 'recycle', 'browsers', 'devtools', 'ai', 'projects', 'docker']
+
+ipcMain.handle('run:start', async (_e, opts) => {
+  if (child) return { ok: false, error: 'A run is already in progress.' }
+  const script = scriptPath()
+  if (!fs.existsSync(script)) return { ok: false, error: `cleanup.ps1 not found at ${script}` }
+
+  const o = opts || {}
+  const args = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script, '-AppMode']
+  if (o.dryRun) args.push('-DryRun')
+  if (o.verbose) args.push('-VerboseLog')
+  if (o.includeNodeModules) args.push('-IncludeNodeModules')
+  if (o.includeAIHistory) args.push('-IncludeAIHistory')
+
+  const skip = (Array.isArray(o.skip) ? o.skip : []).filter((k) => PHASE_KEYS.includes(k))
+  if (skip.length) args.push('-Skip', skip.join(','))
+
+  const scanPaths = (Array.isArray(o.scanPaths) ? o.scanPaths : [])
+    .filter((p) => typeof p === 'string' && p && !p.includes(',') && fs.existsSync(p))
+  if (scanPaths.length) args.push('-ScanPaths', scanPaths.join(','))
+
+  // The portable build unpacks into %TEMP% - never let the cleanup eat the app.
+  args.push('-ProtectPaths', path.dirname(process.execPath))
+
+  cancelled = false
+  childIsLive = !o.dryRun
+  child = spawn(POWERSHELL, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
+
+  let buf = ''
+  child.stdout.setEncoding('utf8')
+  child.stdout.on('data', (chunk) => {
+    buf += chunk
+    let nl
+    while ((nl = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, nl).trim()
+      buf = buf.slice(nl + 1)
+      if (!line.startsWith('@@')) continue
+      try { send(JSON.parse(line.slice(2))) } catch { /* ignore malformed line */ }
+    }
+  })
+  let errBuf = ''
+  child.stderr.setEncoding('utf8')
+  child.stderr.on('data', (c) => { errBuf = (errBuf + c).slice(-4000) })
+
+  child.on('error', (err) => {
+    child = null
+    send({ t: 'exit', code: -1, cancelled, error: String(err.message) })
+  })
+  child.on('close', (code) => {
+    const wasLive = childIsLive
+    child = null
+    if (cancelled && wasLive) {
+      // A cancelled live run may have left Windows Update services stopped.
+      runPs("'wuauserv','bits','cryptsvc' | ForEach-Object { Start-Service $_ -ErrorAction SilentlyContinue }", 60000)
+        .catch(() => {})
+    }
+    send({ t: 'exit', code, cancelled, error: code && !cancelled ? errBuf.trim().slice(-600) : undefined })
+  })
+
+  return { ok: true }
+})
+
+ipcMain.handle('run:cancel', async () => {
+  if (!child) return false
+  cancelled = true
+  killChild()
+  return true
+})
+
+// ---------------------------------------------------------------- lifecycle
+if (!app.requestSingleInstanceLock()) {
+  app.quit()
+} else {
+  app.on('second-instance', () => {
+    if (!win) return
+    if (win.isMinimized()) win.restore()
+    win.focus()
+  })
+  app.whenReady().then(createWindow)
+  app.on('window-all-closed', () => {
+    killChild()
+    app.quit()
+  })
+}

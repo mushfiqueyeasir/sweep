@@ -1,0 +1,92 @@
+{
+  "name": "sweep",
+  "productName": "Sweep",
+  "version": "1.0.0",
+  "description": "Sweep - one-click developer disk cleanup for Windows",
+  "author": "Sweep",
+  "license": "MIT",
+  "private": true,
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "node node_modules/vite/bin/vite.js",
+    "build": "node node_modules/typescript/bin/tsc --noEmit && node node_modules/vite/bin/vite.js build",
+    "app": "node node_modules/electron/cli.js .",
+    "start": "npm run build && npm run app",
+    "icon": "node node_modules/electron/cli.js scripts/make-icon.cjs",
+    "dist": "npm run build && node node_modules/electron-builder/cli.js --win portable",
+    "dist:installer": "npm run build && node node_modules/electron-builder/cli.js --win nsis"
+  },
+  "overrides": {
+    "rollup": "npm:@rollup/wasm-node@^4.44.0"
+  },
+  "devDependencies": {
+    "@fontsource-variable/inter": "^5.2.5",
+    "@fontsource-variable/jetbrains-mono": "^5.2.5",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "@vitejs/plugin-react": "^4.4.0",
+    "autoprefixer": "^10.6.2",
+    "electron": "^37.0.0",
+    "electron-builder": "^26.0.0",
+    "gsap": "^3.15.1",
+    "lucide-react": "^0.525.0",
+    "motion": "^12.23.0",
+    "postcss": "^8.5.32",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "tailwindcss": "3.4",
+    "typescript": "^5.8.0",
+    "vite": "^6.3.0"
+  },
+  "build": {
+    "appId": "dev.sweep.cleaner",
+    "productName": "Sweep",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "cleanup.ps1",
+        "to": "cleanup.ps1"
+      }
+    ],
+    "win": {
+      "icon": "build/icon.ico",
+      "requestedExecutionLevel": "requireAdministrator",
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "portable": {
+      "artifactName": "Sweep-${version}-portable.exe"
+    },
+    "nsis": {
+      "artifactName": "Sweep-${version}-setup.exe",
+      "oneClick": false,
+      "perMachine": true,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "shortcutName": "Sweep",
+      "createStartMenuShortcut": true
+    }
+  }
+}

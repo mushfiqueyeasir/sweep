@@ -1,0 +1,27 @@
+// Narrow, typed bridge between the renderer and the main process.
+const { contextBridge, ipcRenderer } = require('electron')
+
+contextBridge.exposeInMainWorld('sweep', {
+  minimize: () => ipcRenderer.send('win:minimize'),
+  toggleMaximize: () => ipcRenderer.send('win:toggleMaximize'),
+  close: () => ipcRenderer.send('win:close'),
+  onWindowState: (cb) => {
+    const fn = (_e, s) => cb(s)
+    ipcRenderer.on('win:state', fn)
+    return () => ipcRenderer.removeListener('win:state', fn)
+  },
+
+  info: () => ipcRenderer.invoke('sys:info'),
+  elevate: () => ipcRenderer.invoke('sys:elevate'),
+  pickFolders: () => ipcRenderer.invoke('sys:pickFolders'),
+  openPath: (p) => ipcRenderer.invoke('sys:openPath', p),
+  createShortcut: () => ipcRenderer.invoke('sys:createShortcut'),
+
+  start: (opts) => ipcRenderer.invoke('run:start', opts),
+  cancel: () => ipcRenderer.invoke('run:cancel'),
+  onEvent: (cb) => {
+    const fn = (_e, evt) => cb(evt)
+    ipcRenderer.on('run:event', fn)
+    return () => ipcRenderer.removeListener('run:event', fn)
+  },
+})

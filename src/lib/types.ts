@@ -1,0 +1,49 @@
+export type PhaseKey =
+  | 'system' | 'update' | 'recycle' | 'browsers'
+  | 'devtools' | 'ai' | 'projects' | 'docker'
+
+export type LogLevel = 'INFO' | 'WARN' | 'ERROR' | 'OK' | 'DEBUG' | 'SECTION'
+
+export interface DriveDelta { root: string; before: number; after: number }
+
+export type RunEvent =
+  | { t: 'start'; dryRun: boolean; admin: boolean; phases: PhaseKey[]; logPath: string }
+  | { t: 'phase'; phase: PhaseKey; index: number; total: number }
+  | { t: 'phaseDone'; phase: PhaseKey; index: number; total: number }
+  | { t: 'section'; phase: PhaseKey; title: string }
+  | { t: 'log'; level: LogLevel; msg: string }
+  | { t: 'stat'; phase: PhaseKey; section: string; bytes: number; items: number; errors: number }
+  | { t: 'done'; dryRun: boolean; freed: number; seconds: number; logPath: string; drives: DriveDelta[] }
+  | { t: 'exit'; code: number | null; cancelled: boolean; error?: string }
+
+export interface Drive { root: string; label: string; size: number; free: number }
+
+export interface SysInfo { isAdmin: boolean; drives: Drive[]; version: string; error?: string }
+
+export interface RunOptions {
+  dryRun: boolean
+  verbose: boolean
+  includeNodeModules: boolean
+  includeAIHistory: boolean
+  skip: PhaseKey[]
+  scanPaths: string[]
+}
+
+export interface Bridge {
+  minimize(): void
+  toggleMaximize(): void
+  close(): void
+  onWindowState(cb: (s: { maximized: boolean }) => void): () => void
+  info(): Promise<SysInfo>
+  elevate(): Promise<boolean>
+  pickFolders(): Promise<string[]>
+  openPath(p: string): Promise<boolean>
+  createShortcut(): Promise<{ ok: boolean; path?: string; error?: string }>
+  start(opts: RunOptions): Promise<{ ok: boolean; error?: string }>
+  cancel(): Promise<boolean>
+  onEvent(cb: (e: RunEvent) => void): () => void
+}
+
+declare global {
+  interface Window { sweep?: Bridge }
+}
