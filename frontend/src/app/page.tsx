@@ -99,7 +99,7 @@ const DEV = [
 
 const category = (key: string) => categories.find((c) => c.key === key)!
 
-const META = [`Version ${site.version}`, 'Windows 10 & 11', site.price, site.downloadSize]
+const META = [`Version ${site.version}`, 'Windows 10 & 11']
 
 /** "One-click disk cleanup for Windows", with the gold word picked out. */
 const HEADLINE = site.tagline.split(' ')
