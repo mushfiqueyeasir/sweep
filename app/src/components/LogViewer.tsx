@@ -118,7 +118,7 @@ export function LogViewer({ path, onClose }: { path: string; onClose: () => void
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search the log"
               aria-label="Search the log"
-              className="selectable h-full min-w-0 flex-1 bg-transparent outline-none placeholder:text-dim"
+              className="selectable h-full min-w-0 flex-1 bg-transparent outline-none focus-visible:outline-none placeholder:text-dim"
             />
           </label>
           <div role="group" aria-label="Show" className="flex h-10 items-center rounded-full bg-ink/[0.05] p-1 text-[13px] font-medium">
