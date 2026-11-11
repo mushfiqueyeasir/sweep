@@ -4,8 +4,13 @@
  */
 export const site = {
   name: 'Sweep',
-  /** Canonical origin, no trailing slash. */
-  url: 'https://www.sweep.reverbsolution.com',
+  /**
+   * Canonical origin, no trailing slash. This is the host that is actually
+   * connected in Vercel and has DNS. To make www canonical instead: add a DNS
+   * record for www.sweep, attach that domain to the Vercel project, then swap
+   * this value and the redirect in next.config.ts.
+   */
+  url: 'https://sweep.reverbsolution.com',
   tagline: 'One-click disk cleanup for Windows',
   headline: 'Free up space, boost performance',
   description:

@@ -20,10 +20,11 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       {
-        // Bare host -> canonical www host.
+        // www -> canonical bare host (takes effect once www has DNS and is
+        // attached to the project).
         source: "/:path*",
-        has: [{ type: "host", value: "sweep.reverbsolution.com" }],
-        destination: "https://www.sweep.reverbsolution.com/:path*",
+        has: [{ type: "host", value: "www.sweep.reverbsolution.com" }],
+        destination: "https://sweep.reverbsolution.com/:path*",
         permanent: true,
       },
     ];

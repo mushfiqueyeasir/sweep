@@ -1,6 +1,6 @@
 # Sweep website
 
-The marketing site for Sweep, served at https://www.sweep.reverbsolution.com.
+The marketing site for Sweep, served at https://sweep.reverbsolution.com.
 Next.js (App Router) with CSS Modules; no Tailwind and no third-party scripts.
 
 ```bash

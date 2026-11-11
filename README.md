@@ -5,11 +5,11 @@ One-click disk cleanup for Windows, by [Reverb Solution](https://www.reverbsolut
 | Folder | What it is |
 | --- | --- |
 | [`app/`](app) | The desktop app: Electron + React front end and the `cleanup.ps1` engine. See [app/README.md](app/README.md). |
-| [`frontend/`](frontend) | The marketing site (Next.js), served at https://www.sweep.reverbsolution.com. See [frontend/README.md](frontend/README.md). |
+| [`frontend/`](frontend) | The marketing site (Next.js), served at https://sweep.reverbsolution.com. See [frontend/README.md](frontend/README.md). |
 
 ## Download
 
-Get the installer from the website: https://www.sweep.reverbsolution.com/download
+Get the installer from the website: https://sweep.reverbsolution.com/download
 
 ## Working on it
 
