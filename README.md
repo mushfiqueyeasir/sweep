@@ -10,8 +10,8 @@ confirm.
 
 | File | What it is |
 | --- | --- |
-| [**Sweep-1.0.0-setup.exe**](https://github.com/mushfiqueyeasir/sweep/releases/latest/download/Sweep-1.0.0-setup.exe) | Installer. Adds Sweep to the Start menu and puts a shortcut on the desktop. |
-| [**Sweep-1.0.0-portable.exe**](https://github.com/mushfiqueyeasir/sweep/releases/latest/download/Sweep-1.0.0-portable.exe) | Single file, no install. Copy it anywhere and double-click. |
+| [**Sweep-1.0.1-setup.exe**](https://github.com/mushfiqueyeasir/sweep/releases/latest/download/Sweep-1.0.1-setup.exe) | Installer. Adds Sweep to the Start menu and puts a shortcut on the desktop. |
+| [**Sweep-1.0.1-portable.exe**](https://github.com/mushfiqueyeasir/sweep/releases/latest/download/Sweep-1.0.1-portable.exe) | Single file, no install. Copy it anywhere and double-click. |
 
 All versions: [Releases](https://github.com/mushfiqueyeasir/sweep/releases).
 This repository is private, so the links work only while signed in to a
@@ -32,6 +32,27 @@ for you to press **Clean Now**.
 The app is not code-signed. Windows SmartScreen shows an "unknown
 publisher" prompt on first run, and PCs with **Smart App Control** turned
 on will block it until it is signed with a code-signing certificate.
+
+## How it finds things
+
+Nothing about the PC's layout is assumed. Before each run the engine asks
+Windows where things are:
+
+- **Windows folder and system drive** come from the OS, so an install on
+  `E:\Windows` works the same as `C:\Windows`.
+- **Drives**: every local fixed disk is detected; network and removable
+  drives are ignored.
+- **User profiles** are read from the registry profile list, so profiles
+  moved to another drive or with renamed folders are found.
+- **Personal folders** (Documents, Pictures, Videos, Music) are resolved
+  through the shell, so folders redirected to OneDrive or another drive
+  stay protected, for every user on the PC.
+
+It is also built for speed: sizes are measured with native directory
+enumeration instead of `Get-ChildItem -Recurse`, whole trees are removed
+with a single native delete (falling back to file-by-file only when
+something is in use), folders that emptied cleanly are not measured twice,
+and junctions and symlinks are never followed.
 
 ## Build it
 
@@ -176,16 +197,16 @@ PowerShell window it will prompt UAC and relaunch itself elevated.
 
 ### Windows system caches
 
-- `C:\Windows\Temp\*`
+- `%WINDIR%\Temp\*`
 - `%TEMP%\*` (current user and every other local user profile)
 - `%LOCALAPPDATA%\Temp\*`
-- `C:\Windows\Prefetch\*` (rebuilt automatically by Windows)
+- `%WINDIR%\Prefetch\*` (rebuilt automatically by Windows)
 - `%LOCALAPPDATA%\Microsoft\Windows\Explorer\*` (thumbnail cache, except `iconcache.db`)
 - `%LOCALAPPDATA%\D3DSCache\*`, NVIDIA `DXCache` and `GLCache`
-- `C:\Windows\SoftwareDistribution\DeliveryOptimization\*`
-- `C:\Windows\SoftwareDistribution\Download\*` (Windows Update cache)
-- `C:\Windows\System32\catroot2\*`
-- `C:\Windows\Logs\*`, `C:\Windows\Panther\*`, `C:\Windows\*.log`
+- `%WINDIR%\SoftwareDistribution\DeliveryOptimization\*`
+- `%WINDIR%\SoftwareDistribution\Download\*` (Windows Update cache)
+- `%WINDIR%\System32\catroot2\*`
+- `%WINDIR%\Logs\*`, `%WINDIR%\Panther\*`, `%WINDIR%\*.log`
 - Windows Error Reporting archives and queue
 - The Recycle Bin (all drives)
 

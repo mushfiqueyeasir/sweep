@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react'
 import { bridge } from './bridge'
 import { CATEGORIES, PHASE_KEYS } from './categories'
-import type { DriveDelta, LogLevel, PhaseKey, RunEvent, SysInfo } from './types'
+import type { DriveDelta, Layout, LogLevel, PhaseKey, RunEvent, SysInfo } from './types'
 
 export type Stage = 'idle' | 'scanning' | 'scanned' | 'cleaning' | 'done'
 export type PhaseStatus = 'idle' | 'queued' | 'running' | 'done'
@@ -33,6 +33,7 @@ interface State {
   logs: LogLine[]
   logSeq: number
   logPath: string | null
+  layout: Layout | null
   pending: RunResult | null
   pendingDry: boolean
   result: RunResult | null
@@ -90,6 +91,7 @@ function init(): State {
     logs: [],
     logSeq: 0,
     logPath: null,
+    layout: null,
     pending: null,
     pendingDry: false,
     result: null,
@@ -108,7 +110,7 @@ function totalsByPhase(sections: Record<string, SectionStat>) {
 function applyEvent(s: State, e: RunEvent): State {
   switch (e.t) {
     case 'start':
-      return { ...s, logPath: e.logPath }
+      return { ...s, logPath: e.logPath, layout: e.layout ?? s.layout }
     case 'phase':
       return { ...s, status: { ...s.status, [e.phase]: 'running' }, progress: { index: e.index - 1, total: e.total } }
     case 'phaseDone':

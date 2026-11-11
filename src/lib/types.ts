@@ -6,8 +6,11 @@ export type LogLevel = 'INFO' | 'WARN' | 'ERROR' | 'OK' | 'DEBUG' | 'SECTION'
 
 export interface DriveDelta { root: string; before: number; after: number }
 
+/** What the engine detected about this PC before it started. */
+export interface Layout { windows: string; systemDrive: string; drives: string[]; profiles: string[] }
+
 export type RunEvent =
-  | { t: 'start'; dryRun: boolean; admin: boolean; phases: PhaseKey[]; logPath: string }
+  | { t: 'start'; dryRun: boolean; admin: boolean; phases: PhaseKey[]; logPath: string; layout?: Layout }
   | { t: 'phase'; phase: PhaseKey; index: number; total: number }
   | { t: 'phaseDone'; phase: PhaseKey; index: number; total: number }
   | { t: 'section'; phase: PhaseKey; title: string }

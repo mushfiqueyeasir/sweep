@@ -8,7 +8,7 @@ import { AnimatedBytes, Bolt, Button, EASE, Glass, cn } from './ui'
 
 export function AboutView({ cleaner }: { cleaner: Cleaner }) {
   const { state, busy } = cleaner
-  const { info, history, logPath } = state
+  const { info, history, logPath, layout } = state
   const [elevating, setElevating] = useState(false)
   const [shortcut, setShortcut] = useState<string | null>(null)
 
@@ -86,6 +86,12 @@ export function AboutView({ cleaner }: { cleaner: Cleaner }) {
             })}
             {info && info.drives.length === 0 && <li className="text-[13px] text-soft">No fixed drives found.</li>}
           </ul>
+          {layout && (
+            <p className="mt-4 border-t border-line pt-3 text-[13px] text-soft">
+              Detected on this PC: Windows at <span className="font-mono text-xs text-ink">{layout.windows}</span>,{' '}
+              {layout.profiles.length} user profile{layout.profiles.length === 1 ? '' : 's'} and {layout.drives.length} fixed drive{layout.drives.length === 1 ? '' : 's'}.
+            </p>
+          )}
         </Glass>
 
         <Glass className="p-5 text-[13px] leading-relaxed text-soft">

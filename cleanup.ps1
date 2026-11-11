@@ -1,4 +1,4 @@
-#Requires -Version 5.1
+﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
     Windows 11 Developer Cleanup Utility
@@ -150,40 +150,35 @@ $Script:Report = [ordered]@{}
 # in a single run (e.g. $env:TEMP == $env:LOCALAPPDATA\Temp on most setups).
 $Script:ProcessedPaths = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
 
-# Folders that are NEVER touched even if a pattern matches.
-$Script:CriticalPaths = @(
-    "$env:WINDIR\System32",
-    "$env:WINDIR\SysWOW64",
-    "$env:WINDIR\WinSxS",
-    "$env:WINDIR\Boot",
-    "$env:WINDIR\Fonts",
-    "$env:ProgramFiles",
-    "${env:ProgramFiles(x86)}",
-    "$env:USERPROFILE\Documents",
-    "$env:USERPROFILE\Pictures",
-    "$env:USERPROFILE\Videos",
-    "$env:USERPROFILE\Music"
-) | Where-Object { $_ -and (Test-Path $_) } | ForEach-Object { (Resolve-Path $_).Path.TrimEnd('\') }
-
 # Discover every LOCAL FIXED disk (DriveType 3). Network/removable drives are
 # excluded so we never reach across the network or onto USB sticks.
 function Get-FixedDrives {
     $roots = @()
+    # Fast path: ask .NET directly (no WMI round-trip).
     try {
-        $roots = Get-CimInstance -ClassName Win32_LogicalDisk -Filter 'DriveType=3' -ErrorAction Stop |
-                 ForEach-Object { ($_.DeviceID + '\') }
-    } catch {
-        # Fallback: any filesystem PSDrive that exposes a Free value.
-        $roots = Get-PSDrive -PSProvider FileSystem -ErrorAction SilentlyContinue |
-                 Where-Object { $null -ne $_.Free -and $_.Root -match '^[A-Za-z]:\\$' } |
-                 ForEach-Object { $_.Root }
+        $roots = @([System.IO.DriveInfo]::GetDrives() |
+                   Where-Object { $_.DriveType -eq [System.IO.DriveType]::Fixed -and $_.IsReady } |
+                   ForEach-Object { $_.RootDirectory.FullName })
+    } catch { $roots = @() }
+    if (-not $roots) {
+        try {
+            $roots = Get-CimInstance -ClassName Win32_LogicalDisk -Filter 'DriveType=3' -ErrorAction Stop |
+                     ForEach-Object { ($_.DeviceID + '\') }
+        } catch {
+            $roots = Get-PSDrive -PSProvider FileSystem -ErrorAction SilentlyContinue |
+                     Where-Object { $null -ne $_.Free -and $_.Root -match '^[A-Za-z]:\\$' } |
+                     ForEach-Object { $_.Root }
+        }
     }
     if (-not $roots) { $roots = @("$env:SystemDrive\") }
     return @($roots | Sort-Object -Unique)
 }
 
 $Script:FixedDrives = Get-FixedDrives
-$Script:SystemDrive  = ("$env:SystemDrive\")   # e.g. 'C:\'
+# Where Windows actually lives - asked from the OS, never assumed to be C:.
+$Script:WinDir = [Environment]::GetFolderPath('Windows')
+if (-not $Script:WinDir) { $Script:WinDir = $env:WINDIR }
+$Script:SystemDrive = [System.IO.Path]::GetPathRoot($Script:WinDir)   # e.g. 'C:\' or 'E:\'
 
 # ---------------------------------------------------------------------------
 # 2.  UI / LOGGING HELPERS
@@ -197,7 +192,13 @@ function Write-Log {
     )
     $stamp = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss')
     $line  = "[$stamp] [$Level] $Message"
-    try { Add-Content -Path $LogPath -Value $line -ErrorAction SilentlyContinue } catch {}
+    try {
+        if (-not $Script:LogWriter) {
+            $Script:LogWriter = New-Object System.IO.StreamWriter($LogPath, $true, (New-Object System.Text.UTF8Encoding $false))
+            $Script:LogWriter.AutoFlush = $true
+        }
+        $Script:LogWriter.WriteLine($line)
+    } catch {}
 
     if ($NoConsole) { return }
     if ($Level -eq 'DEBUG' -and -not $VerboseLog) { return }
@@ -266,10 +267,7 @@ function Format-Size {
 # Free space (bytes) for a single drive root like 'C:\'.
 function Get-DriveFree {
     param([string]$Root)
-    try {
-        $name = $Root.TrimEnd(':\')          # 'C:\' -> 'C'
-        return [int64](Get-PSDrive -Name $name -ErrorAction Stop).Free
-    } catch { return 0 }
+    try { return [int64](New-Object System.IO.DriveInfo($Root)).AvailableFreeSpace } catch { return 0 }
 }
 
 # Snapshot of free space across every fixed drive: @{ 'C:\' = bytes; ... }
@@ -286,20 +284,73 @@ function Get-FreeSpace {
     return [int64]$total
 }
 
-# Discover real (non-system) user profile directories on every fixed drive.
-# Handles relocated profile directories on secondary drives too.
+# Discover every real user profile on this PC. The registry is the source of
+# truth (it knows about profiles relocated to other drives or renamed
+# folders); the classic <drive>\Users layout is only a fallback.
 function Get-AllUserProfileDirs {
-    $dirs = @()
+    if ($Script:ProfileDirs) { return $Script:ProfileDirs }
+    $dirs = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
+
+    try {
+        Get-ChildItem 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList' -ErrorAction Stop |
+            Where-Object { $_.PSChildName -match '^S-1-(5-21|12-1)-' } |      # local, domain and Entra ID accounts
+            ForEach-Object {
+                $p = (Get-ItemProperty -LiteralPath $_.PSPath -ErrorAction SilentlyContinue).ProfileImagePath
+                if ($p) {
+                    $p = [Environment]::ExpandEnvironmentVariables($p).TrimEnd('\')
+                    if ([System.IO.Directory]::Exists($p)) { [void]$dirs.Add($p) }
+                }
+            }
+    } catch {}
+
+    if ($env:USERPROFILE -and [System.IO.Directory]::Exists($env:USERPROFILE)) { [void]$dirs.Add($env:USERPROFILE.TrimEnd('\')) }
+
     foreach ($root in $Script:FixedDrives) {
         $usersPath = Join-Path $root 'Users'
-        if (Test-Path $usersPath) {
+        if ([System.IO.Directory]::Exists($usersPath)) {
             Get-ChildItem $usersPath -Directory -Force -ErrorAction SilentlyContinue |
-                Where-Object { $_.Name -notin @('Public','Default','Default User','All Users') } |
-                ForEach-Object { $dirs += $_.FullName }
+                Where-Object { $_.Name -notin @('Public','Default','Default User','All Users') -and
+                               (Test-Path -LiteralPath (Join-Path $_.FullName 'AppData')) } |
+                ForEach-Object { [void]$dirs.Add($_.FullName) }
         }
     }
-    return @($dirs | Sort-Object -Unique)
+
+    $Script:ProfileDirs = @($dirs | Sort-Object)
+    return $Script:ProfileDirs
 }
+
+# --- Protected locations ----------------------------------------------------
+# Exact folders that are never deleted themselves (their known cache
+# subfolders may still be cleaned).
+$Script:CriticalSet = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
+# Personal folders: these and EVERYTHING beneath them are off limits.
+$Script:PersonalPaths = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
+
+foreach ($p in @(
+        $Script:WinDir,
+        (Join-Path $Script:WinDir 'System32'), (Join-Path $Script:WinDir 'SysWOW64'),
+        (Join-Path $Script:WinDir 'WinSxS'),   (Join-Path $Script:WinDir 'Boot'),
+        (Join-Path $Script:WinDir 'Fonts'),
+        [Environment]::GetFolderPath('ProgramFiles'), [Environment]::GetFolderPath('ProgramFilesX86'),
+        $env:ProgramW6432, [Environment]::GetFolderPath('CommonApplicationData'))) {
+    if ($p) { [void]$Script:CriticalSet.Add($p.TrimEnd('\')) }
+}
+foreach ($prof in (Get-AllUserProfileDirs)) { [void]$Script:CriticalSet.Add($prof) }
+
+# The current user's real Documents/Pictures/Videos/Music - asked from the
+# shell, so folders redirected to another drive or to OneDrive are covered.
+foreach ($known in @('MyDocuments','MyPictures','MyVideos','MyMusic')) {
+    try { $p = [Environment]::GetFolderPath($known) } catch { $p = $null }
+    if ($p) { [void]$Script:PersonalPaths.Add($p.TrimEnd('\')) }
+}
+# ...and the default-location equivalents for every profile on the PC.
+foreach ($prof in (Get-AllUserProfileDirs)) {
+    foreach ($sub in @('Documents','Pictures','Videos','Music')) { [void]$Script:PersonalPaths.Add((Join-Path $prof $sub)) }
+    Get-ChildItem -LiteralPath $prof -Directory -Filter 'OneDrive*' -Force -ErrorAction SilentlyContinue | ForEach-Object {
+        foreach ($sub in @('Documents','Pictures','Videos','Music')) { [void]$Script:PersonalPaths.Add((Join-Path $_.FullName $sub)) }
+    }
+}
+foreach ($p in $Script:PersonalPaths) { [void]$Script:CriticalSet.Add($p) }
 
 # ---------------------------------------------------------------------------
 # 3.  CORE SAFE-DELETE ENGINE
@@ -307,20 +358,12 @@ function Get-AllUserProfileDirs {
 function Test-IsCriticalPath {
     param([string]$Path)
     if (-not $Path) { return $true }
-    try { $resolved = (Resolve-Path -LiteralPath $Path -ErrorAction Stop).Path.TrimEnd('\') }
-    catch { $resolved = $Path.TrimEnd('\') }
+    try { $resolved = [System.IO.Path]::GetFullPath($Path).TrimEnd('\') } catch { $resolved = $Path.TrimEnd('\') }
 
-    foreach ($crit in $Script:CriticalPaths) {
-        if ($resolved -ieq $crit)            { return $true }
-        if ($resolved.StartsWith($crit + '\', [StringComparison]::OrdinalIgnoreCase)) {
-            # Exception: temp/cache subfolders inside user profile are allowed
-            if ($crit -ieq "$env:USERPROFILE\Documents" -or
-                $crit -ieq "$env:USERPROFILE\Pictures"  -or
-                $crit -ieq "$env:USERPROFILE\Videos"    -or
-                $crit -ieq "$env:USERPROFILE\Music") {
-                return $true
-            }
-        }
+    if ($resolved -match '^[A-Za-z]:$') { return $true }                 # a bare drive root
+    if ($Script:CriticalSet.Contains($resolved)) { return $true }
+    foreach ($personal in $Script:PersonalPaths) {
+        if ($resolved.StartsWith($personal + '\', [StringComparison]::OrdinalIgnoreCase)) { return $true }
     }
     return $false
 }
@@ -337,16 +380,66 @@ function Test-IsProtectedPath {
     return $false
 }
 
-# Calculate the size of a folder's contents (best-effort, ignores locked files)
+# Size of a folder (or single file) in bytes.
+# Walks with .NET enumerators instead of Get-ChildItem -Recurse: several times
+# faster, constant memory, long-path aware, and it never follows junctions or
+# symlinks (so a link can't inflate the number or lead outside the folder).
 function Get-FolderSize {
     param([string]$Path)
-    if (-not (Test-Path -LiteralPath $Path)) { return 0 }
-    $total = 0
+    if (-not $Path) { return 0 }
+    if ([System.IO.File]::Exists($Path)) {
+        try { return [int64](New-Object System.IO.FileInfo($Path)).Length } catch { return 0 }
+    }
+    if (-not [System.IO.Directory]::Exists($Path)) { return 0 }
+
+    $root = $null
+    if ($Path -match '^[A-Za-z]:\\') {
+        try { $root = New-Object System.IO.DirectoryInfo('\\?\' + $Path); [void]$root.Exists } catch { $root = $null }
+    }
+    if (-not $root) { $root = New-Object System.IO.DirectoryInfo($Path) }
+
+    [int64]$total = 0
+    $reparse = [System.IO.FileAttributes]::ReparsePoint
+    $stack = New-Object 'System.Collections.Generic.Stack[System.IO.DirectoryInfo]'
+    $stack.Push($root)
+    while ($stack.Count -gt 0) {
+        $dir = $stack.Pop()
+        try {
+            foreach ($entry in $dir.EnumerateFileSystemInfos()) {
+                if ($entry -is [System.IO.FileInfo]) { $total += $entry.Length }
+                elseif (($entry.Attributes -band $reparse) -eq 0) { $stack.Push($entry) }
+            }
+        } catch {}   # access denied / vanished mid-walk: skip that folder
+    }
+    return $total
+}
+
+# Delete a file or a whole folder tree as fast as Windows allows.
+# Returns $true when the path is gone afterwards.
+function Remove-PathFast {
+    param([string]$Path)
     try {
-        Get-ChildItem -LiteralPath $Path -Recurse -Force -ErrorAction SilentlyContinue -File |
-            ForEach-Object { $total += $_.Length }
+        $attr = [System.IO.File]::GetAttributes($Path)
+        if (($attr -band [System.IO.FileAttributes]::Directory) -eq 0) {
+            if (($attr -band [System.IO.FileAttributes]::ReadOnly) -ne 0) {
+                [System.IO.File]::SetAttributes($Path, [System.IO.FileAttributes]::Normal)
+            }
+            [System.IO.File]::Delete($Path)
+            return $true
+        }
+        if (($attr -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+            [System.IO.Directory]::Delete($Path, $false)    # junction/symlink: remove the link, never its target
+            return $true
+        }
+        [System.IO.Directory]::Delete($Path, $true)         # one native recursive delete
+        return $true
     } catch {}
-    return [int64]$total
+
+    # Slow path: something inside is locked or read-only - remove what we can.
+    try {
+        Remove-Item -LiteralPath $Path -Recurse -Force -ErrorAction Stop
+        return $true
+    } catch { return $false }
 }
 
 # Remove everything inside a folder but keep the folder itself.
@@ -377,6 +470,7 @@ function Remove-FolderContents {
     $sizeBefore = Get-FolderSize -Path $Path
     $fileCount  = 0
     $errCount   = 0
+    $kept       = 0
 
     Write-Log "Cleaning: $Path  ($(Format-Size $sizeBefore))" -Level INFO
 
@@ -387,14 +481,17 @@ function Remove-FolderContents {
     foreach ($item in $items) {
         if ($ExcludeNames -contains $item.Name) {
             Write-Log "  Excluded: $($item.FullName)" -Level DEBUG
+            $kept++
             continue
         }
         if (Test-IsCriticalPath $item.FullName) {
             Write-Log "  Skipped critical: $($item.FullName)" -Level DEBUG
+            $kept++
             continue
         }
         if (Test-IsProtectedPath $item.FullName) {
             Write-Log "  Protected: $($item.FullName)" -Level DEBUG
+            $kept++
             continue
         }
         if ($DryRun) {
@@ -402,17 +499,17 @@ function Remove-FolderContents {
             $fileCount++
             continue
         }
-        try {
-            Remove-Item -LiteralPath $item.FullName -Recurse -Force -ErrorAction Stop
+        if (Remove-PathFast $item.FullName) {
             $fileCount++
             Write-Log "  Deleted: $($item.FullName)" -Level DEBUG
-        } catch {
+        } else {
             $errCount++
-            Write-Log "  Locked/skip: $($item.FullName) - $($_.Exception.Message)" -Level DEBUG
+            Write-Log "  Locked/skip: $($item.FullName)" -Level DEBUG
         }
     }
 
-    $sizeAfter = Get-FolderSize -Path $Path
+    # Everything went: no need to walk the folder a second time.
+    $sizeAfter = if ($DryRun -or ($errCount -eq 0 -and $kept -eq 0)) { 0 } else { Get-FolderSize -Path $Path }
     $freed     = [Math]::Max([int64]0, [int64]($sizeBefore - $sizeAfter))
     if ($DryRun) { $freed = $sizeBefore }
 
@@ -438,12 +535,13 @@ function Remove-Folder {
         Add-Stat -Section $Section -Bytes $size -Items 1 -Errors 0
         return
     }
-    try {
-        Remove-Item -LiteralPath $Path -Recurse -Force -ErrorAction Stop
+    if (Remove-PathFast $Path) {
         Add-Stat -Section $Section -Bytes $size -Items 1 -Errors 0
-    } catch {
-        Write-Log "Failed to remove: $Path - $($_.Exception.Message)" -Level WARN
-        Add-Stat -Section $Section -Bytes 0 -Items 0 -Errors 1
+    } else {
+        # Partly removed (something inside is in use): count what actually went.
+        $left = Get-FolderSize -Path $Path
+        Write-Log "Partly removed (files in use): $Path" -Level WARN
+        Add-Stat -Section $Section -Bytes ([Math]::Max([int64]0, [int64]($size - $left))) -Items 0 -Errors 1
     }
 }
 
@@ -569,9 +667,9 @@ function Invoke-RecycleBinCleanup {
 
     # Estimate size first
     $size = 0
-    Get-PSDrive -PSProvider FileSystem -ErrorAction SilentlyContinue | ForEach-Object {
-        $rb = Join-Path $_.Root '$Recycle.Bin'
-        if (Test-Path $rb) { $size += Get-FolderSize -Path $rb }
+    foreach ($root in $Script:FixedDrives) {
+        $rb = Join-Path $root '$Recycle.Bin'
+        if (Test-Path -LiteralPath $rb) { $size += Get-FolderSize -Path $rb }
     }
     Write-Log "Recycle Bin size: $(Format-Size $size)" -Level INFO
 
@@ -909,6 +1007,19 @@ $Script:DevSubFolders = @(
 function Get-DefaultScanPaths {
     $paths = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
 
+    # Every real profile, wherever it lives.
+    foreach ($prof in (Get-AllUserProfileDirs)) {
+        foreach ($sub in $Script:DevSubFolders) {
+            $p = Join-Path $prof $sub
+            if ([System.IO.Directory]::Exists($p)) { [void]$paths.Add($p) }
+        }
+    }
+    # The current user's Desktop, even when redirected (OneDrive, another drive).
+    try {
+        $desk = [Environment]::GetFolderPath('DesktopDirectory')
+        if ($desk -and [System.IO.Directory]::Exists($desk)) { [void]$paths.Add($desk) }
+    } catch {}
+
     foreach ($driveRoot in $Script:FixedDrives) {
         # User profiles on this drive (C:\Users\..., D:\Users\..., etc.)
         $usersPath = Join-Path $driveRoot 'Users'
@@ -965,7 +1076,7 @@ function Find-DevArtifactFolders {
 
         $dirsScanned++
         $now = Get-Date
-        if (($dirsScanned % 250) -eq 0 -or ($now - $lastProgress).TotalSeconds -ge 2) {
+        if (($now - $lastProgress).TotalSeconds -ge 2) {
             Write-Progress -Activity "Indexing project folders" -Status "$Root - $dirsScanned dirs scanned" -CurrentOperation $current -PercentComplete -1
             Write-Log "  ... $dirsScanned dirs scanned under $Root" -Level INFO
             $lastProgress = $now
@@ -973,7 +1084,7 @@ function Find-DevArtifactFolders {
 
         $children = @()
         try {
-            $children = @(Get-ChildItem -LiteralPath $current -Directory -Force -ErrorAction Stop)
+            $children = @((New-Object System.IO.DirectoryInfo($current)).EnumerateDirectories())
         } catch {
             Write-Log "  Access denied, skipping: $current" -Level DEBUG
             continue
@@ -982,6 +1093,8 @@ function Find-DevArtifactFolders {
         foreach ($child in $children) {
             $name = $child.Name
             if ($skipSet.Contains($name)) { continue }
+            # Never walk through junctions / symlinks: they can loop or point anywhere.
+            if (($child.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) { continue }
 
             if ($targetSet.Contains($name)) {
                 if ($name -eq 'node_modules' -and -not $CollectNodeModules) { continue }
@@ -1227,7 +1340,10 @@ function Invoke-Main {
     $phases = @($phases)
 
     Send-AppEvent @{ t = 'start'; dryRun = [bool]$DryRun; admin = (Test-IsAdmin)
-                     phases = @($phases | ForEach-Object { $_.Key }); logPath = $LogPath }
+                     phases = @($phases | ForEach-Object { $_.Key }); logPath = $LogPath
+                     layout = @{ windows = $Script:WinDir; systemDrive = $Script:SystemDrive
+                                 drives = @($Script:FixedDrives); profiles = @(Get-AllUserProfileDirs) } }
+    Write-Log "Detected Windows at $($Script:WinDir); drives: $($Script:FixedDrives -join ' '); profiles: $(@(Get-AllUserProfileDirs).Count)" -Level INFO
 
     $idx = 0
     foreach ($phase in $phases) {
