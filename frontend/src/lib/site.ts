@@ -28,12 +28,12 @@ export const site = {
 } as const
 
 /**
- * Where `/download` redirects when the SWEEP_DOWNLOAD_URL environment
- * variable is not set. The lead may repoint this (or set the env var) when the
- * installer moves or a new version ships.
+ * Where `/download` sends visitors: the installer that ships inside this
+ * site (`public/downloads/Sweep-Setup.exe`). The file name is stable across
+ * versions, so replacing the file is all a new release needs. Set the
+ * SWEEP_DOWNLOAD_URL environment variable to serve it from somewhere else.
  */
-export const DEFAULT_DOWNLOAD_URL =
-  'https://github.com/mushfiqueyeasir/sweep/releases/latest/download/Sweep-1.0.5-setup.exe'
+export const DEFAULT_DOWNLOAD_URL = '/downloads/Sweep-Setup.exe'
 
 /** Default document title: "Sweep — One-click disk cleanup for Windows". */
 export const defaultTitle = `${site.name} — ${site.tagline}`

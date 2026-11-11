@@ -23,10 +23,14 @@ npm run build
 
 ## The download link
 
-Every download button points at `/download`, which redirects to the installer.
-Set the destination with the `SWEEP_DOWNLOAD_URL` environment variable in the
-Vercel project (Settings → Environment Variables), then redeploy. Without it,
-the route falls back to `DEFAULT_DOWNLOAD_URL` in `src/lib/site.ts`.
+Every download button points at `/download`, which redirects to the installer
+bundled with the site: `public/downloads/Sweep-Setup.exe`. To ship a new app
+version, replace that file (keep the name) and update `version` in
+`src/lib/site.ts`.
+
+To serve the installer from somewhere else instead, set the
+`SWEEP_DOWNLOAD_URL` environment variable in the Vercel project; no rebuild is
+needed.
 
 ## Deploying
 

@@ -15,8 +15,9 @@ function resolveTarget(): string {
 }
 
 /**
- * Temporary redirect to the installer. Runs at request time so that changing
- * SWEEP_DOWNLOAD_URL takes effect without rebuilding the site.
+ * Temporary redirect to the installer: the copy bundled with the site by
+ * default, or SWEEP_DOWNLOAD_URL when it is set. Runs at request time so that
+ * changing the variable takes effect without rebuilding the site.
  */
 export async function GET() {
   await connection()
