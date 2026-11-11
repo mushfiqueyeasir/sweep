@@ -33,12 +33,13 @@ export const site = {
 } as const
 
 /**
- * Where `/download` sends visitors: the installer that ships inside this
- * site (`public/downloads/Sweep-Setup.exe`). The file name is stable across
- * versions, so replacing the file is all a new release needs. Set the
- * SWEEP_DOWNLOAD_URL environment variable to serve it from somewhere else.
+ * Where `/download` sends visitors: the installer on Google Drive, as a
+ * direct-download link (no preview page). For a new release, upload the new
+ * installer and swap the file id here, or set the SWEEP_DOWNLOAD_URL
+ * environment variable to serve it from somewhere else.
  */
-export const DEFAULT_DOWNLOAD_URL = '/downloads/Sweep-Setup.exe'
+export const DEFAULT_DOWNLOAD_URL =
+  'https://drive.usercontent.google.com/download?id=1Q2DUIz6iaH5-13lx89AMo_78u37LhydU&export=download&confirm=t'
 
 /** Default document title: "Sweep — One-click disk cleanup for Windows". */
 export const defaultTitle = `${site.name} — ${site.tagline}`

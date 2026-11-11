@@ -24,9 +24,10 @@ npm run build
 ## The download link
 
 Every download button points at `/download`, which redirects to the installer
-bundled with the site: `public/downloads/Sweep-Setup.exe`. To ship a new app
-version, replace that file (keep the name) and update `version` in
-`src/lib/site.ts`.
+on Google Drive (`DEFAULT_DOWNLOAD_URL` in `src/lib/site.ts`, a direct-download
+link). To ship a new app version, upload the new installer, swap the file id in
+that URL and update `version` in `src/lib/site.ts`. The Drive file must stay
+shared as "Anyone with the link".
 
 To serve the installer from somewhere else instead, set the
 `SWEEP_DOWNLOAD_URL` environment variable in the Vercel project; no rebuild is

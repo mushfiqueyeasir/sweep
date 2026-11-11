@@ -15,7 +15,7 @@ function resolveTarget(): string {
 }
 
 /**
- * Temporary redirect to the installer: the copy bundled with the site by
+ * Temporary redirect to the installer: the Google Drive copy by
  * default, or SWEEP_DOWNLOAD_URL when it is set. Runs at request time so that
  * changing the variable takes effect without rebuilding the site.
  */
