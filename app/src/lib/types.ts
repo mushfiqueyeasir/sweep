@@ -43,6 +43,7 @@ export interface Bridge {
   elevate(): Promise<boolean>
   pickFolders(): Promise<string[]>
   openPath(p: string): Promise<boolean>
+  readLog(p: string): Promise<{ ok: boolean; text?: string; truncated?: boolean; size?: number; error?: string }>
   createShortcut(): Promise<{ ok: boolean; path?: string; error?: string }>
   start(opts: RunOptions): Promise<{ ok: boolean; error?: string }>
   cancel(): Promise<boolean>

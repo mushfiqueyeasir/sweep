@@ -17,6 +17,7 @@ contextBridge.exposeInMainWorld('sweep', {
   elevate: () => ipcRenderer.invoke('sys:elevate'),
   pickFolders: () => ipcRenderer.invoke('sys:pickFolders'),
   openPath: (p) => ipcRenderer.invoke('sys:openPath', p),
+  readLog: (p) => ipcRenderer.invoke('sys:readLog', p),
   createShortcut: () => ipcRenderer.invoke('sys:createShortcut'),
 
   start: (opts) => ipcRenderer.invoke('run:start', opts),

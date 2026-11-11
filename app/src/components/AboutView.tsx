@@ -6,7 +6,7 @@ import { formatBytes, formatDate } from '../lib/format'
 import type { Cleaner } from '../lib/useCleaner'
 import { AnimatedBytes, Bolt, Button, EASE, Glass, cn } from './ui'
 
-export function AboutView({ cleaner }: { cleaner: Cleaner }) {
+export function AboutView({ cleaner, onOpenLog }: { cleaner: Cleaner; onOpenLog: (path: string) => void }) {
   const { state, busy } = cleaner
   const { info, history, logPath, layout } = state
   const [elevating, setElevating] = useState(false)
@@ -102,8 +102,8 @@ export function AboutView({ cleaner }: { cleaner: Cleaner }) {
           Network and removable drives are ignored, and files that are in use are skipped.
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <Button onClick={addShortcut}><MonitorDown size={15} aria-hidden="true" /> Add desktop shortcut</Button>
-            <Button onClick={() => logPath && void bridge.openPath(logPath)} disabled={!logPath}>
-              <FileText size={15} aria-hidden="true" /> {logPath ? 'Open last log' : 'No log yet'}
+            <Button onClick={() => logPath && onOpenLog(logPath)} disabled={!logPath}>
+              <FileText size={15} aria-hidden="true" /> {logPath ? 'View last log' : 'No log yet'}
             </Button>
             {shortcut && <span role="status" className="text-[13px] text-ink">{shortcut}</span>}
           </div>

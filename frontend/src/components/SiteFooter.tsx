@@ -1,7 +1,9 @@
 import Link from 'next/link'
 import { cacheLife } from 'next/cache'
+import { ArrowUp, ArrowUpRight } from 'lucide-react'
 import { copyright, site } from '@/lib/site'
 import { Bolt } from './Bolt'
+import { DownloadButton } from './DownloadButton'
 import { NAV } from './SiteHeader'
 import s from './SiteFooter.module.css'
 
@@ -16,6 +18,8 @@ async function Copyright() {
   return <p className={s.copy}>{copyright()}</p>
 }
 
+const FACTS = [`Version ${site.version}`, site.platform, site.price] as const
+
 /** Site footer. Server component with no props. */
 export function SiteFooter() {
   return (
@@ -24,13 +28,16 @@ export function SiteFooter() {
         <div className={s.top}>
           <div className={s.about}>
             <Link href="/" className={s.brand} aria-label={`${site.name} home`}>
-              <Bolt size={34} />
+              <Bolt size={38} />
               <span>{site.name}</span>
             </Link>
-            <p>{site.tagline}.</p>
-            <p className={s.meta}>
-              Version {site.version} · {site.platform} · {site.price}
-            </p>
+            <p className={s.tagline}>{site.shortDescription}</p>
+            <ul className={s.facts} aria-label="Release details">
+              {FACTS.map((fact) => (
+                <li key={fact}>{fact}</li>
+              ))}
+            </ul>
+            <DownloadButton size="sm" label="Download" className={s.download} />
           </div>
 
           <nav aria-label="Footer" className={s.cols}>
@@ -42,16 +49,34 @@ export function SiteFooter() {
                     <Link href={item.href}>{item.label}</Link>
                   </li>
                 ))}
+              </ul>
+            </div>
+            <div>
+              <h2 className={s.heading}>Get started</h2>
+              <ul>
                 <li>
                   <a href={site.downloadPath} rel="nofollow" aria-label={`Download ${site.name} for Windows`}>
                     Download
                   </a>
                 </li>
+                <li>
+                  <Link href="/#developers">For developers</Link>
+                </li>
+                <li>
+                  <Link href="/#get">System requirements</Link>
+                </li>
               </ul>
             </div>
             <div>
-              <h2 className={s.heading}>Legal</h2>
+              <h2 className={s.heading}>Company</h2>
               <ul>
+                <li>
+                  <a href={site.company.url} target="_blank" rel="noopener">
+                    {site.company.name}
+                    <ArrowUpRight size={14} strokeWidth={2} aria-hidden="true" />
+                    <span className="sr-only"> (opens in a new tab)</span>
+                  </a>
+                </li>
                 <li>
                   <Link href="/privacy">Privacy</Link>
                 </li>
@@ -71,7 +96,15 @@ export function SiteFooter() {
               {site.company.name}
             </a>
           </p>
+          <a href="#main" className={s.toTop}>
+            Back to top
+            <ArrowUp size={15} strokeWidth={2} aria-hidden="true" />
+          </a>
         </div>
+      </div>
+
+      <div className={s.wordmark} aria-hidden="true">
+        {site.name}
       </div>
     </footer>
   )

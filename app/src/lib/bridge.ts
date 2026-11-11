@@ -37,6 +37,21 @@ function createMock(): Bridge {
     elevate: async () => false,
     pickFolders: async () => ['D:\\Projects'],
     openPath: async () => true,
+    readLog: async () => ({
+      ok: true,
+      truncated: false,
+      text: [
+        '[2026-11-11 10:14:02] [SECTION] System junk',
+        '[2026-11-11 10:14:02] [INFO] Cleaning: C:\\Windows\\Temp  (2.4 GB)',
+        '[2026-11-11 10:14:05] [DEBUG]   Locked/skip: C:\\Windows\\Temp\\wct41F2.tmp',
+        '[2026-11-11 10:14:06] [OK] Windows Temp: freed 2.4 GB',
+        '[2026-11-11 10:14:06] [SECTION] Browsers',
+        '[2026-11-11 10:14:07] [INFO] Cleaning: C:\\Users\\dev\\AppData\\Local\\Google\\Chrome\\User Data\\Default\\Cache  (1.1 GB)',
+        '[2026-11-11 10:14:09] [WARN] Partly removed (files in use): C:\\Users\\dev\\AppData\\Local\\Google\\Chrome\\User Data\\Default\\Cache',
+        '[2026-11-11 10:14:10] [ERROR] Clear-RecycleBin failed: access denied',
+        '[2026-11-11 10:14:11] [OK] Finished. Freed 18.3 GB in 74s',
+      ].join('\n'),
+    }),
     createShortcut: async () => ({ ok: false, error: 'Shortcuts are only available in the desktop app.' }),
     start: async (opts: RunOptions) => {
       clear()

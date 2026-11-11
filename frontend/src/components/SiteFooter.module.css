@@ -1,48 +1,96 @@
+/* A glass sheet rising from the bottom of the page, in the app's own
+   material: frosted white, a gold seam along the top edge, and the wordmark
+   pressed faintly into it. */
 .footer {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   margin-top: clamp(72px, 10vw, 128px);
-  border-top: 1px solid rgb(255 255 255 / 0.9);
-  background: linear-gradient(180deg, rgb(255 255 255 / 0.6), rgb(255 255 255 / 0.25));
-  box-shadow: 0 -1px 0 var(--line);
+  border-top: 1px solid rgb(255 255 255 / 0.95);
+  border-radius: clamp(28px, 4vw, 48px) clamp(28px, 4vw, 48px) 0 0;
+  background:
+    radial-gradient(60% 90% at 0% 0%, rgb(255 215 94 / 0.26), transparent 62%),
+    radial-gradient(50% 80% at 100% 100%, rgb(197 192 255 / 0.3), transparent 65%),
+    linear-gradient(180deg, rgb(255 255 255 / 0.78), rgb(255 255 255 / 0.42));
+  box-shadow:
+    inset 0 1.5px 0 rgb(255 255 255 / 0.98),
+    0 -24px 60px -34px rgb(52 58 104 / 0.34);
+}
+/* gold seam, brightest in the middle */
+.footer::before {
+  content: '';
+  position: absolute;
+  inset: 0 12% auto;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, var(--gold) 30%, var(--gold-deep) 50%, var(--gold) 70%, transparent);
+  opacity: 0.85;
 }
 
 .inner {
-  padding-block: 56px 32px;
+  position: relative;
+  z-index: 1;
+  padding-block: clamp(48px, 6vw, 76px) 28px;
 }
 
 .top {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 40px 64px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1.6fr);
+  gap: 48px clamp(40px, 7vw, 104px);
 }
 
+/* ------------------------------------------------------------- brand */
 .about {
-  max-width: 400px;
-  color: var(--soft);
-  font-size: 16px;
+  max-width: 420px;
 }
 .brand {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 12px;
   color: var(--ink);
-  font-size: 24px;
+  font-size: 28px;
   font-weight: 650;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.035em;
+  line-height: 1;
   border-radius: 12px;
 }
-.meta {
-  margin-top: 14px;
-  font-family: var(--mono);
-  font-size: 12.5px;
-  letter-spacing: 0.01em;
+.brand svg {
+  filter: drop-shadow(0 5px 12px rgb(245 168 0 / 0.5));
 }
-
-.cols {
+.tagline {
+  margin-top: 16px;
+  color: var(--soft);
+  font-size: 16.5px;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+.facts {
   display: flex;
   flex-wrap: wrap;
-  gap: 32px 72px;
+  gap: 8px;
+  margin-top: 20px;
+}
+.facts li {
+  padding: 5px 12px;
+  border: 1px solid rgb(255 255 255 / 0.9);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.6);
+  box-shadow: var(--shadow-soft);
+  color: var(--soft);
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+.download {
+  margin-top: 26px;
+}
+
+/* ------------------------------------------------------------- links */
+.cols {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 36px 32px;
 }
 .heading {
   margin-bottom: 14px;
@@ -54,31 +102,36 @@
   color: var(--soft);
 }
 .cols li + li {
-  margin-top: 4px;
+  margin-top: 2px;
 }
 .cols a {
-  display: inline-block;
-  padding: 4px 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 0;
   font-size: 15.5px;
   font-weight: 500;
   color: var(--ink);
   border-radius: 6px;
+  background: linear-gradient(var(--gold-deep), var(--gold-deep)) no-repeat 0 calc(100% - 3px) / 0 2px;
+  transition: background-size 0.35s var(--ease);
 }
 .cols a:hover,
-.company:hover {
-  text-decoration: underline;
-  text-decoration-color: var(--gold-deep);
-  text-decoration-thickness: 2px;
-  text-underline-offset: 4px;
+.cols a:focus-visible {
+  background-size: 100% 2px;
+}
+.cols a svg {
+  color: var(--soft);
 }
 
+/* ------------------------------------------------------------ bottom */
 .bottom {
   display: flex;
   flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 8px 32px;
-  margin-top: 48px;
-  padding-top: 24px;
+  align-items: center;
+  gap: 10px 32px;
+  margin-top: clamp(44px, 6vw, 68px);
+  padding-top: 22px;
   border-top: 1px solid var(--line-strong);
 }
 .copy {
@@ -92,4 +145,67 @@
   text-decoration-color: var(--gold-deep);
   text-decoration-thickness: 2px;
   text-underline-offset: 4px;
+}
+.toTop {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-left: auto;
+  padding: 8px 14px 8px 16px;
+  border: 1px solid rgb(255 255 255 / 0.9);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.62);
+  box-shadow: var(--shadow-soft);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  transition: transform 0.3s var(--ease);
+}
+.toTop svg {
+  transition: transform 0.3s var(--ease);
+}
+.toTop:hover {
+  transform: translateY(-2px);
+}
+.toTop:hover svg {
+  transform: translateY(-2px);
+}
+
+/* ---------------------------------------------------------- wordmark */
+.wordmark {
+  margin: 0 0 -0.24em;
+  font-size: clamp(96px, 21vw, 300px);
+  font-weight: 700;
+  letter-spacing: -0.06em;
+  line-height: 0.8;
+  text-align: center;
+  white-space: nowrap;
+  color: transparent;
+  background: linear-gradient(180deg, rgb(27 30 40 / 0.085), rgb(27 30 40 / 0) 82%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  user-select: none;
+  pointer-events: none;
+}
+
+@media (max-width: 900px) {
+  .top {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 560px) {
+  .cols {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .toTop {
+    margin-left: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cols a,
+  .toTop,
+  .toTop svg {
+    transition: none;
+  }
 }

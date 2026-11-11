@@ -10,6 +10,10 @@ const isDev = !app.isPackaged
 const APP_ID = 'dev.sweep.cleaner'
 // Gives the taskbar button its own identity and icon (and lets it be pinned).
 app.setAppUserModelId(APP_ID)
+// Chromium stops painting a window it believes is covered by another one, and
+// it gets that wrong for transparent, frameless windows like ours: the page
+// would freeze until it was clicked. Only a minimised window should go quiet.
+app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion')
 const POWERSHELL = path.join(
   process.env.SystemRoot || 'C:\\Windows',
   'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe',
@@ -216,6 +220,31 @@ ipcMain.handle('sys:openPath', async (_e, target) => {
   if (!ok) return false
   await shell.openPath(target)
   return true
+})
+
+// Read a run log so the app can show it itself. Same rule as above: log and
+// text files only. Long logs (verbose runs) are cut to their last part.
+const LOG_READ_LIMIT = 1024 * 1024
+ipcMain.handle('sys:readLog', async (_e, target) => {
+  try {
+    if (typeof target !== 'string' || !/\.(log|txt)$/i.test(target)) return { ok: false, error: 'Not a log file.' }
+    const stat = await fs.promises.stat(target)
+    if (!stat.isFile()) return { ok: false, error: 'Not a log file.' }
+    const start = Math.max(0, stat.size - LOG_READ_LIMIT)
+    const handle = await fs.promises.open(target, 'r')
+    try {
+      const buf = Buffer.alloc(stat.size - start)
+      await handle.read(buf, 0, buf.length, start)
+      let text = buf.toString('utf8').replace(/^﻿/, '')
+      // Started mid-file: drop the partial first line.
+      if (start > 0) text = text.slice(text.indexOf('\n') + 1)
+      return { ok: true, text, truncated: start > 0, size: stat.size }
+    } finally {
+      await handle.close()
+    }
+  } catch (err) {
+    return { ok: false, error: err && err.code === 'ENOENT' ? 'The log file no longer exists.' : String(err && err.message) }
+  }
 })
 
 // ---------------------------------------------------------------- IPC: run

@@ -56,7 +56,9 @@ export function BoltButton({ onClick, disabled, children }: { onClick: () => voi
     if (!el || !label) return
     const still = reduceMotion()
     const ctx = gsap.context(() => {
-      gsap.from(el, { scale: 0.6, opacity: 0, duration: 0.9, ease: 'elastic.out(1, 0.55)', delay: 0.25 })
+      // Scale only, never opacity: if frames stall (window covered, machine
+      // busy) the button is still there to be seen and pressed.
+      if (!still) gsap.from(el, { scale: 0.8, duration: 0.9, ease: 'elastic.out(1, 0.55)' })
     }, el)
 
     const xTo = gsap.quickTo(el, 'x', { duration: 0.5, ease: 'power3.out' })

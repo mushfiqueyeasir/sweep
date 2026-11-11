@@ -1,6 +1,9 @@
+const path = require('node:path')
+
 /** @type {import('tailwindcss').Config} */
 module.exports = {
-  content: ['./index.html', './src/**/*.{ts,tsx}'],
+  // Absolute (with forward slashes, as globs need) so it works from any folder.
+  content: ['index.html', 'src/**/*.{ts,tsx}'].map((p) => path.join(__dirname, p).split(path.sep).join('/')),
   theme: {
     extend: {
       colors: {

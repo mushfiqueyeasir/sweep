@@ -1,7 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { ArrowRight, Check, Info, RotateCw, ScanSearch, Square, TriangleAlert, X, Zap } from 'lucide-react'
-import { bridge } from '../lib/bridge'
 import { CATEGORIES, categoryOf } from '../lib/categories'
 import { formatBytes, formatDuration } from '../lib/format'
 import { sfx } from '../lib/sound'
@@ -43,7 +42,7 @@ function useFit() {
   return [ref, fit] as const
 }
 
-export function HomeView({ cleaner, onAskClean }: { cleaner: Cleaner; onAskClean: () => void }) {
+export function HomeView({ cleaner, onAskClean, onOpenLog }: { cleaner: Cleaner; onAskClean: () => void; onOpenLog: (path: string) => void }) {
   const { state, busy, running, reclaimable, liveTotal, skipped, enabledCount } = cleaner
   const { stage, progress, result, notice, info } = state
   const [details, setDetails] = useState(false)
@@ -134,7 +133,7 @@ export function HomeView({ cleaner, onAskClean }: { cleaner: Cleaner; onAskClean
             <LinkButton onClick={() => setDetails(true)}>{stage === 'done' ? 'See what was removed' : 'Review what was found'}</LinkButton>
           )}
           {stage === 'scanned' && !empty && <LinkButton onClick={cleaner.scan}>Rescan</LinkButton>}
-          {stage === 'done' && result?.logPath && <LinkButton onClick={() => void bridge.openPath(result.logPath)}>Open log</LinkButton>}
+          {stage === 'done' && result?.logPath && <LinkButton onClick={() => onOpenLog(result.logPath)}>View log</LinkButton>}
           {stage === 'idle' && enabledCount === 0 && <span className="text-amber">Turn on at least one category in Settings.</span>}
           {busy && <span className="truncate font-mono text-xs text-dim">{state.currentLine}</span>}
         </div>

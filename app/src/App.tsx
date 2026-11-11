@@ -8,6 +8,7 @@ import { Backdrop, Lightning, ResizeGrips, WindowControls } from './components/C
 import { bridge } from './lib/bridge'
 import { ConfirmDialog } from './components/ConfirmDialog'
 import { HomeView } from './components/HomeView'
+import { LogViewer } from './components/LogViewer'
 import { SettingsView } from './components/SettingsView'
 import { Sidebar, type View } from './components/Sidebar'
 
@@ -16,6 +17,7 @@ export default function App() {
   const { stage, options } = cleaner.state
   const [view, setView] = useState<View>('home')
   const [confirming, setConfirming] = useState(false)
+  const [logFile, setLogFile] = useState<string | null>(null)
   const [strike, setStrike] = useState(0)
   const [maximized, setMaximized] = useState(false)
   useEffect(() => bridge.onWindowState((s) => setMaximized(s.maximized)), [])
@@ -36,23 +38,20 @@ export default function App() {
 
   useEffect(() => { sfx.setEnabled(options.sound) }, [options.sound])
 
-  // In the background or minimised, stop animating altogether.
+  // Only a minimised window stops animating. A window that is merely out of
+  // focus is still on screen, so it keeps moving: pausing there froze the
+  // gauge mid-run and left entrance animations (the main button) stuck
+  // invisible until the window was clicked.
   useEffect(() => {
     const sync = () => {
-      const asleep = document.hidden || !document.hasFocus()
+      const asleep = document.hidden
       document.documentElement.toggleAttribute('data-asleep', asleep)
       if (asleep) gsap.globalTimeline.pause()
       else gsap.globalTimeline.resume()
     }
     sync()
-    window.addEventListener('blur', sync)
-    window.addEventListener('focus', sync)
     document.addEventListener('visibilitychange', sync)
-    return () => {
-      window.removeEventListener('blur', sync)
-      window.removeEventListener('focus', sync)
-      document.removeEventListener('visibilitychange', sync)
-    }
+    return () => document.removeEventListener('visibilitychange', sync)
   }, [])
 
   // Opening sequence: the panes drop in and settle, the nav cascades.
@@ -114,15 +113,16 @@ export default function App() {
             exit={{ opacity: 0, y: -6, transition: { duration: 0.12 } }}
             transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
           >
-            {view === 'home' && <HomeView cleaner={cleaner} onAskClean={() => setConfirming(true)} />}
+            {view === 'home' && <HomeView cleaner={cleaner} onAskClean={() => setConfirming(true)} onOpenLog={setLogFile} />}
             {view === 'settings' && <SettingsView cleaner={cleaner} />}
-            {view === 'about' && <AboutView cleaner={cleaner} />}
+            {view === 'about' && <AboutView cleaner={cleaner} onOpenLog={setLogFile} />}
           </motion.div>
         </AnimatePresence>
       </main>
 
       <AnimatePresence>
         {confirming && <ConfirmDialog key="confirm" cleaner={cleaner} onClose={() => setConfirming(false)} />}
+        {logFile && <LogViewer key="log" path={logFile} onClose={() => setLogFile(null)} />}
       </AnimatePresence>
     </div>
     </div>

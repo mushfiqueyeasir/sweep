@@ -64,8 +64,8 @@ export function Sidebar({ view, onView, cleaner }: { view: View; onView: (v: Vie
       </nav>
 
       <div className="no-drag mt-auto flex items-center gap-2 max-md:mt-0">
-        <div className="glass-soft flex h-11 flex-1 items-center gap-2.5 rounded-2xl px-3.5 text-sm font-medium text-soft max-md:hidden" role="status">
-          <span className="relative flex size-2.5">
+        <div className="glass-soft flex h-11 min-w-0 flex-1 items-center gap-2 rounded-2xl px-3 text-[13px] font-medium whitespace-nowrap text-soft max-md:hidden" role="status">
+          <span className="relative flex size-2.5 shrink-0">
             {status.pulse && <span className={cn('absolute inline-flex size-full animate-ping rounded-full opacity-70', status.dot)} />}
             <span className={cn('relative inline-flex size-2.5 rounded-full', status.dot)} />
           </span>
