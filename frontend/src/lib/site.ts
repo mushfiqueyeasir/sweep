@@ -17,7 +17,7 @@ export const site = {
     'Sweep is a free Windows 10 and 11 app that finds temp files, caches and developer build leftovers on every drive, shows you exactly what it found, and cleans it in one click.',
   shortDescription: 'Clean junk files, caches and build leftovers on Windows in one click.',
   locale: 'en_US',
-  version: '1.0.6',
+  version: '1.0.7',
   platform: 'Windows 10 and 11 (64-bit)',
   downloadSize: '100 MB',
   price: 'Free',
