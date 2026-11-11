@@ -66,12 +66,12 @@ export default function App() {
   }, [stage])
 
   return (
-    <div ref={shell} className="relative flex h-full gap-3 overflow-hidden p-3">
+    <div ref={shell} className="relative flex h-full gap-3 overflow-hidden p-3 max-md:flex-col max-md:gap-2 max-md:p-2">
       <Backdrop />
       <WindowControls />
       <Sidebar view={view} onView={setView} cleaner={cleaner} />
 
-      <main className="gs-pane glass relative z-10 min-w-0 flex-1 overflow-hidden rounded-[30px]">
+      <main className="gs-pane glass relative z-10 min-h-0 min-w-0 flex-1 overflow-hidden rounded-[30px] max-md:rounded-[24px]">
         <Lightning busy={cleaner.busy} strike={strike} />
         <AnimatePresence mode="wait" initial={false}>
           <motion.div

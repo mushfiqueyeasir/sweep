@@ -139,3 +139,8 @@ button:disabled { cursor: not-allowed; }
   pointer-events: none;
 }
 .bolt-btn:disabled { filter: saturate(0.4); opacity: 0.55; }
+
+/* compact call-to-action for phone-sized windows */
+@media (max-width: 520px), (max-height: 560px) {
+  .bolt-btn { height: 52px; padding: 0 26px; font-size: 16px; gap: 9px; }
+}

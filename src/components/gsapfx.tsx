@@ -28,7 +28,7 @@ export function Headline({ id, words }: { id: string; words: Word[] }) {
   }, [id])
 
   return (
-    <h1 ref={ref} className="text-[40px] leading-[1.18] font-semibold tracking-[-0.025em] text-ink" aria-live="polite">
+    <h1 ref={ref} className="text-[clamp(24px,5.6vw,40px)] leading-[1.18] font-semibold tracking-[-0.025em] text-ink" aria-live="polite">
       {words.map((w, i) =>
         w === 'br' ? <br key={i} /> : (
           <span key={i} className="mr-[0.26em] inline-block overflow-hidden pb-[0.12em] align-bottom last:mr-0">

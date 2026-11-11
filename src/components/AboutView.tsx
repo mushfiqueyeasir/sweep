@@ -24,7 +24,7 @@ export function AboutView({ cleaner }: { cleaner: Cleaner }) {
   }
 
   return (
-    <div className="h-full overflow-y-auto px-10 pt-12 pb-8">
+    <div className="h-full overflow-y-auto px-4 pt-12 pb-6 sm:px-10 sm:pb-8">
       <motion.div
         initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, ease: EASE }}
         className="mx-auto flex max-w-[720px] flex-col gap-5"
@@ -32,12 +32,12 @@ export function AboutView({ cleaner }: { cleaner: Cleaner }) {
         <header className="flex items-center gap-4">
           <span style={{ filter: 'drop-shadow(0 6px 14px rgb(245 168 0 / 0.5))' }}><Bolt size={52} /></span>
           <div>
-            <h1 className="text-[30px] leading-tight font-semibold tracking-tight">Sweep</h1>
+            <h1 className="text-[clamp(24px,5vw,30px)] leading-tight font-semibold tracking-tight">Sweep</h1>
             <p className="text-sm text-soft">Version {info?.version ?? '1.0.0'} · One-click disk cleanup for Windows</p>
           </div>
         </header>
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Glass className="p-5">
             <div className="text-xs font-semibold tracking-[0.1em] text-soft uppercase">Lifetime freed</div>
             <AnimatedBytes value={history.lifetime} className="mt-1 block text-[34px] leading-tight font-semibold tracking-tight" unitClassName="text-lg" />
@@ -71,7 +71,7 @@ export function AboutView({ cleaner }: { cleaner: Cleaner }) {
             {(info?.drives ?? []).map((d, i) => {
               const used = d.size > 0 ? 1 - d.free / d.size : 0
               return (
-                <li key={d.root} className="grid grid-cols-[150px_1fr_190px] items-center gap-4 text-sm">
+                <li key={d.root} className="grid grid-cols-1 items-center gap-1.5 text-sm sm:grid-cols-[150px_1fr_190px] sm:gap-4">
                   <span className="truncate font-semibold">{d.root} <span className="font-normal text-soft">{d.label || 'Local Disk'}</span></span>
                   <span className="h-2 overflow-hidden rounded-full bg-ink/[0.08]">
                     <motion.span
@@ -80,7 +80,7 @@ export function AboutView({ cleaner }: { cleaner: Cleaner }) {
                       transition={{ duration: 1, ease: EASE, delay: 0.15 + i * 0.08 }}
                     />
                   </span>
-                  <span className="text-right text-[13px] text-soft tabular-nums">{formatBytes(d.free)} free of {formatBytes(d.size)}</span>
+                  <span className="text-[13px] text-soft tabular-nums sm:text-right">{formatBytes(d.free)} free of {formatBytes(d.size)}</span>
                 </li>
               )
             })}

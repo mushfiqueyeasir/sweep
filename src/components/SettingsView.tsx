@@ -15,12 +15,12 @@ export function SettingsView({ cleaner }: { cleaner: Cleaner }) {
   }
 
   return (
-    <div className="h-full overflow-y-auto px-10 pt-12 pb-8">
+    <div className="h-full overflow-y-auto px-4 pt-12 pb-6 sm:px-10 sm:pb-8">
       <motion.div
         initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, ease: EASE }}
         className="mx-auto flex max-w-[720px] flex-col gap-5"
       >
-        <h1 className="text-[30px] font-semibold tracking-tight">Settings</h1>
+        <h1 className="text-[clamp(24px,5vw,30px)] font-semibold tracking-tight">Settings</h1>
 
         <Section title="What to clean">
           {CATEGORIES.map((c) => (
@@ -39,9 +39,9 @@ export function SettingsView({ cleaner }: { cleaner: Cleaner }) {
         </Section>
 
         <Section title="Project folders">
-          <div className="flex items-center gap-4 p-4">
+          <div className="flex flex-wrap items-center gap-4 p-4">
             <Tile icon={FolderSearch} />
-            <p className="min-w-0 flex-1 text-[13px] leading-relaxed text-soft">
+            <p className="min-w-[180px] flex-1 text-[13px] leading-relaxed text-soft">
               {o.scanPaths.length === 0
                 ? 'Automatic: Desktop, Documents, Downloads and common code folders, plus top-level folders on other drives.'
                 : 'Only these folders are searched for build leftovers.'}
@@ -102,10 +102,10 @@ function Row({ icon, title, desc, note, checked, onChange, disabled, danger }: {
   icon: LucideIcon; title: string; desc: string; note?: string; checked: boolean; onChange: () => void; disabled?: boolean; danger?: boolean
 }) {
   return (
-    <div className="flex items-center gap-4 p-4">
+    <div className="flex items-center gap-3 p-4 sm:gap-4">
       <Tile icon={icon} danger={danger} />
       <div className="min-w-0 flex-1">
-        <h3 className="flex items-center gap-2 text-sm font-semibold">
+        <h3 className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold">
           {title}
           {danger && <span className="rounded-full bg-danger/10 px-2 py-px text-[10px] font-semibold tracking-wide text-danger uppercase">Destructive</span>}
         </h3>

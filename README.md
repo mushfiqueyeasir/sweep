@@ -10,8 +10,8 @@ confirm.
 
 | File | What it is |
 | --- | --- |
-| [**Sweep-1.0.1-setup.exe**](https://github.com/mushfiqueyeasir/sweep/releases/latest/download/Sweep-1.0.1-setup.exe) | Installer. Adds Sweep to the Start menu and puts a shortcut on the desktop. |
-| [**Sweep-1.0.1-portable.exe**](https://github.com/mushfiqueyeasir/sweep/releases/latest/download/Sweep-1.0.1-portable.exe) | Single file, no install. Copy it anywhere and double-click. |
+| [**Sweep-1.0.2-setup.exe**](https://github.com/mushfiqueyeasir/sweep/releases/latest/download/Sweep-1.0.2-setup.exe) | Installer. Adds Sweep to the Start menu and puts a shortcut on the desktop. |
+| [**Sweep-1.0.2-portable.exe**](https://github.com/mushfiqueyeasir/sweep/releases/latest/download/Sweep-1.0.2-portable.exe) | Single file, no install. Copy it anywhere and double-click. |
 
 All versions: [Releases](https://github.com/mushfiqueyeasir/sweep/releases).
 This repository is private, so the links work only while signed in to a

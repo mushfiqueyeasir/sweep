@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { ArrowRight, Check, Info, RotateCw, ScanSearch, Square, TriangleAlert, X, Zap } from 'lucide-react'
 import { bridge } from '../lib/bridge'
@@ -11,10 +11,43 @@ import { Ring } from './Ring'
 import { Button, EASE, Toggle, cn } from './ui'
 
 
+const RING = 340
+
+/**
+ * Fits the home screen to whatever size the window is: side by side when
+ * the pane is wide, stacked when it is narrow, with the gauge scaled to the
+ * room that is left.
+ */
+function useFit() {
+  const ref = useRef<HTMLDivElement>(null)
+  const [fit, setFit] = useState({ row: true, scale: 1 })
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const measure = () => {
+      const w = el.clientWidth
+      const h = el.clientHeight
+      const row = w >= 760 && h >= 400
+      const raw = row
+        ? Math.min(1, (w - 484) / RING, (h - 40) / RING)
+        // stacked: leave room for the headline (which scales with the window), text and button
+        : Math.min(1, (w - 40) / RING, (h - 250 - Math.min(40, Math.max(24, window.innerWidth * 0.056)) * 3.6) / RING)
+      const next = { row, scale: Math.max(0.36, Math.round(raw * 50) / 50) }
+      setFit((prev) => (prev.row === next.row && prev.scale === next.scale ? prev : next))
+    }
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  return [ref, fit] as const
+}
+
 export function HomeView({ cleaner, onAskClean }: { cleaner: Cleaner; onAskClean: () => void }) {
   const { state, busy, running, reclaimable, liveTotal, skipped, enabledCount } = cleaner
   const { stage, progress, result, notice, info } = state
   const [details, setDetails] = useState(false)
+  const [fitRef, fit] = useFit()
 
   const freeTotal = (info?.drives ?? []).reduce((a, d) => a + d.free, 0)
   const bytes =
@@ -46,12 +79,20 @@ export function HomeView({ cleaner, onAskClean }: { cleaner: Cleaner; onAskClean
   const c = copy[stage]
 
   return (
-    <div className="relative flex h-full items-center justify-center gap-9 px-8 pt-4">
-      <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.8, ease: EASE }}>
-        <Ring stage={stage} progress={ringProgress} bytes={bytes} />
-      </motion.div>
+    <div
+      ref={fitRef}
+      className={cn(
+        'relative flex h-full items-center justify-center overflow-x-hidden overflow-y-auto',
+        fit.row ? 'gap-9 px-8 pt-4' : 'flex-col gap-3 px-5 pt-11 pb-3 text-center',
+      )}
+    >
+      <div className="shrink-0" style={{ zoom: fit.scale }}>
+        <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.8, ease: EASE }}>
+          <Ring stage={stage} progress={ringProgress} bytes={bytes} />
+        </motion.div>
+      </div>
 
-      <div className="w-[384px] shrink-0">
+      <div className={cn('shrink-0', fit.row ? 'w-[384px]' : 'w-full max-w-[420px]')}>
         <AnimatePresence mode="wait">
           <motion.div
             key={stage + (empty ? '-empty' : '')}
@@ -61,11 +102,11 @@ export function HomeView({ cleaner, onAskClean }: { cleaner: Cleaner; onAskClean
             transition={{ duration: 0.45, ease: EASE }}
           >
             <Headline id={stage + (empty ? '-empty' : '')} words={c.title} />
-            <p className="mt-4 text-[19px] text-soft">{c.body}</p>
+            <p className={cn('text-[clamp(14px,2.7vw,19px)] text-soft', fit.row ? 'mt-4' : 'mt-2')}>{c.body}</p>
           </motion.div>
         </AnimatePresence>
 
-        <div className="mt-9 flex items-center gap-3">
+        <div className={cn('flex items-center gap-3', fit.row ? 'mt-9' : 'mt-4 justify-center')}>
           {stage === 'idle' && (
             <BoltButton onClick={cleaner.scan} disabled={enabledCount === 0}>
               <ScanSearch size={22} className="cta-icon" aria-hidden="true" /> Scan Now <ArrowRight size={20} strokeWidth={1.75} className="cta-arrow opacity-70" aria-hidden="true" />
@@ -88,7 +129,7 @@ export function HomeView({ cleaner, onAskClean }: { cleaner: Cleaner; onAskClean
           )}
         </div>
 
-        <div className="mt-5 flex h-6 items-center gap-5 text-sm font-medium text-soft">
+        <div className={cn('flex min-h-6 flex-wrap items-center gap-x-5 gap-y-1 text-sm font-medium text-soft', fit.row ? 'mt-5' : 'mt-3 justify-center')}>
           {(stage === 'scanned' || stage === 'done') && (
             <LinkButton onClick={() => setDetails(true)}>{stage === 'done' ? 'See what was removed' : 'Review what was found'}</LinkButton>
           )}
@@ -104,7 +145,7 @@ export function HomeView({ cleaner, onAskClean }: { cleaner: Cleaner; onAskClean
               initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8 }}
               role={notice.kind === 'error' ? 'alert' : 'status'}
               className={cn(
-                'mt-4 flex items-start gap-2.5 rounded-2xl border px-3.5 py-2.5 text-[13px]',
+                'mt-4 flex items-start gap-2.5 rounded-2xl border px-3.5 py-2.5 text-left text-[13px]',
                 notice.kind === 'error' ? 'border-danger/25 bg-danger/10 text-danger' : 'border-white/80 bg-white/60 text-soft',
               )}
             >
@@ -151,7 +192,8 @@ function Details({ cleaner, onClose, onAskClean }: { cleaner: Cleaner; onClose: 
       />
       <motion.aside
         role="dialog" aria-label={done ? 'What was removed' : 'What was found'}
-        className="glass absolute top-12 right-3 bottom-3 z-40 flex w-[400px] flex-col rounded-[28px] !bg-white/70"
+        className="glass absolute top-12 right-3 bottom-3 z-40 flex w-[min(400px,calc(100%-24px))] flex-col rounded-[28px] text-left"
+        style={{ background: 'linear-gradient(140deg, rgb(255 255 255 / 0.95), rgb(249 249 253 / 0.9))' }}
         initial={{ x: 430, opacity: 0.6 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 430, opacity: 0, transition: { duration: 0.2 } }}
         transition={{ type: 'spring', stiffness: 320, damping: 32 }}
       >

@@ -10,7 +10,7 @@ export function WindowControls() {
   const [maximized, setMaximized] = useState(false)
   useEffect(() => bridge.onWindowState((s) => setMaximized(s.maximized)), [])
   return (
-    <div className="drag absolute inset-x-3 top-3 z-50 flex h-12 justify-end">
+    <div className="drag absolute inset-x-3 top-3 z-50 flex h-12 justify-end max-md:inset-x-2 max-md:top-2">
       <div className="no-drag flex h-9 pt-1 pr-1.5">
         <Caption label="Minimize" onClick={() => bridge.minimize()}><Minus size={17} strokeWidth={1.75} /></Caption>
         <Caption label={maximized ? 'Restore' : 'Maximize'} onClick={() => bridge.toggleMaximize()}>

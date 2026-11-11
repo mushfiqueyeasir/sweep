@@ -45,8 +45,8 @@ function createWindow() {
   win = new BrowserWindow({
     width: 1060,
     height: 600,
-    minWidth: 940,
-    minHeight: 560,
+    minWidth: 340,
+    minHeight: 480,
     frame: false,
     show: false,
     backgroundColor: '#eef0f5',

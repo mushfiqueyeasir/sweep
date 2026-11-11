@@ -28,7 +28,7 @@ export function ConfirmDialog({ cleaner, onClose }: { cleaner: Cleaner; onClose:
 
   return (
     <motion.div
-      className="absolute inset-0 z-[60] flex items-center justify-center bg-ink/20 p-6 backdrop-blur-md"
+      className="absolute inset-0 z-[60] flex items-center justify-center bg-ink/20 p-3 backdrop-blur-md sm:p-6"
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.15 } }}
       onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}
     >
@@ -38,7 +38,7 @@ export function ConfirmDialog({ cleaner, onClose }: { cleaner: Cleaner; onClose:
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, y: 12, scale: 0.97, transition: { duration: 0.15 } }}
         transition={{ type: 'spring', stiffness: 340, damping: 28 }}
-        className="w-full max-w-[440px] rounded-[28px] border border-white bg-white/90 p-7 shadow-[0_40px_100px_-24px_rgb(50_56_90/0.55)] backdrop-blur-2xl"
+        className="max-h-full w-full max-w-[440px] overflow-y-auto rounded-[28px] border border-white bg-white/90 p-5 shadow-[0_40px_100px_-24px_rgb(50_56_90/0.55)] backdrop-blur-2xl sm:p-7"
       >
         <span className="inline-block" style={{ filter: 'drop-shadow(0 5px 12px rgb(245 168 0 / 0.55))' }}><Bolt size={40} /></span>
         <h2 id="confirm-title" className="mt-3 text-2xl font-semibold tracking-tight">Clean {formatBytes(reclaimable)}?</h2>
@@ -67,7 +67,7 @@ export function ConfirmDialog({ cleaner, onClose }: { cleaner: Cleaner; onClose:
           </ul>
         )}
 
-        <div className="mt-6 flex justify-end gap-3">
+        <div className="mt-6 flex flex-wrap justify-end gap-3">
           <Button ref={cancelRef} onClick={onClose} className="h-11">Cancel</Button>
           <Button variant="primary" className="h-11 px-6" onClick={() => { onClose(); void cleaner.clean() }}>
             <Zap size={16} fill="currentColor" strokeWidth={0} aria-hidden="true" /> Clean Now
