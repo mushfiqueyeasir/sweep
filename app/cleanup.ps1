@@ -415,6 +415,60 @@ function Get-FolderSize {
     return $total
 }
 
+# True when a delete would succeed: nothing else holds the file open and we
+# are allowed to modify it (some Windows logs are readable but not removable).
+function Test-FileFree {
+    param([string]$Path)
+    try {
+        $access = [System.IO.FileAccess]::ReadWrite
+        if (([System.IO.File]::GetAttributes($Path) -band [System.IO.FileAttributes]::ReadOnly) -ne 0) {
+            $access = [System.IO.FileAccess]::Read    # the cleaner clears read-only before deleting
+        }
+        $fs = [System.IO.File]::Open($Path, [System.IO.FileMode]::Open, $access, [System.IO.FileShare]::None)
+        $fs.Close()
+        return $true
+    } catch { return $false }
+}
+
+# Bytes under a path that a cleanup could really remove: like Get-FolderSize,
+# but files that are in use (or unreadable) are left out. Used by the dry run
+# so the scan total matches what a clean frees.
+function Get-DeletableSize {
+    param([string]$Path)
+    if (-not $Path) { return 0 }
+    if ([System.IO.File]::Exists($Path)) {
+        try {
+            $len = [int64](New-Object System.IO.FileInfo($Path)).Length
+            if ($len -gt 0 -and (Test-FileFree $Path)) { return $len }
+        } catch {}
+        return 0
+    }
+    if (-not [System.IO.Directory]::Exists($Path)) { return 0 }
+
+    $root = $null
+    if ($Path -match '^[A-Za-z]:\\') {
+        try { $root = New-Object System.IO.DirectoryInfo('\\?\' + $Path); [void]$root.Exists } catch { $root = $null }
+    }
+    if (-not $root) { $root = New-Object System.IO.DirectoryInfo($Path) }
+
+    [int64]$total = 0
+    $reparse = [System.IO.FileAttributes]::ReparsePoint
+    $stack = New-Object 'System.Collections.Generic.Stack[System.IO.DirectoryInfo]'
+    $stack.Push($root)
+    while ($stack.Count -gt 0) {
+        $dir = $stack.Pop()
+        try {
+            foreach ($entry in $dir.EnumerateFileSystemInfos()) {
+                if ($entry -is [System.IO.FileInfo]) {
+                    if ($entry.Length -gt 0 -and (Test-FileFree $entry.FullName)) { $total += $entry.Length }
+                }
+                elseif (($entry.Attributes -band $reparse) -eq 0) { $stack.Push($entry) }
+            }
+        } catch {}
+    }
+    return $total
+}
+
 # Delete a file or a whole folder tree as fast as Windows allows.
 # Returns $true when the path is gone afterwards.
 function Remove-PathFast {
@@ -472,6 +526,7 @@ function Remove-FolderContents {
     $fileCount  = 0
     $errCount   = 0
     $kept       = 0
+    [int64]$dryBytes = 0
 
     Write-Log "Cleaning: $Path  ($(Format-Size $sizeBefore))" -Level INFO
 
@@ -496,8 +551,15 @@ function Remove-FolderContents {
             continue
         }
         if ($DryRun) {
-            Write-Log "  [DRY] Would delete: $($item.FullName)" -Level DEBUG
-            $fileCount++
+            # Count only what a clean could remove: files in use stay behind.
+            $can = Get-DeletableSize -Path $item.FullName
+            $dryBytes += $can
+            if ($can -gt 0 -or $item.PSIsContainer -or $item.Length -eq 0) {
+                Write-Log "  [DRY] Would delete: $($item.FullName)" -Level DEBUG
+                $fileCount++
+            } else {
+                Write-Log "  [DRY] In use, would skip: $($item.FullName)" -Level DEBUG
+            }
             continue
         }
         if (Remove-PathFast $item.FullName) {
@@ -512,7 +574,7 @@ function Remove-FolderContents {
     # Everything went: no need to walk the folder a second time.
     $sizeAfter = if ($DryRun -or ($errCount -eq 0 -and $kept -eq 0)) { 0 } else { Get-FolderSize -Path $Path }
     $freed     = [Math]::Max([int64]0, [int64]($sizeBefore - $sizeAfter))
-    if ($DryRun) { $freed = $sizeBefore }
+    if ($DryRun) { $freed = $dryBytes }
 
     Add-Stat -Section $Section -Bytes $freed -Items $fileCount -Errors $errCount
 }
@@ -611,7 +673,7 @@ function Invoke-WindowsTempCleanup {
     Get-ChildItem "$env:WINDIR" -Filter '*.log' -Force -ErrorAction SilentlyContinue |
         ForEach-Object {
             if ($DryRun) {
-                Add-Stat -Section 'Windows Logs' -Bytes $_.Length -Items 1
+                if (Test-FileFree $_.FullName) { Add-Stat -Section 'Windows Logs' -Bytes $_.Length -Items 1 }
             } else {
                 try {
                     $sz = $_.Length
@@ -628,7 +690,7 @@ function Invoke-WindowsTempCleanup {
 function Invoke-WindowsUpdateCacheCleanup {
     Write-Section "Windows Update Download Cache"
 
-    $services = @('wuauserv','bits','cryptsvc','msiserver')
+    $services = @('wuauserv','bits','msiserver')
     $previous = @{}
 
     $prefix = if ($DryRun) { '[DRY] Would stop service: ' } else { 'Stopping service: ' }
@@ -644,8 +706,9 @@ function Invoke-WindowsUpdateCacheCleanup {
     }
 
     Remove-FolderContents -Path "$env:WINDIR\SoftwareDistribution\Download"      -Section 'Windows Update Cache'
-    Remove-FolderContents -Path "$env:WINDIR\SoftwareDistribution\DataStore\Logs" -Section 'Windows Update Cache'
-    Remove-FolderContents -Path "$env:WINDIR\System32\catroot2"                  -Section 'Windows Update Cache'
+    # catroot2 (the signature catalog database) and DataStore\Logs (the update
+    # database's fixed-size journal) are deliberately left alone: Windows
+    # recreates both within seconds, so deleting them frees nothing.
 
     $rprefix = if ($DryRun) { '[DRY] Would restart service: ' } else { 'Restarting service: ' }
     foreach ($svc in $services) {
