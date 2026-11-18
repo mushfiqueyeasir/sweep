@@ -13,9 +13,14 @@ export type RunEvent =
   | { t: 'start'; dryRun: boolean; admin: boolean; phases: PhaseKey[]; logPath: string; layout?: Layout }
   | { t: 'phase'; phase: PhaseKey; index: number; total: number }
   | { t: 'phaseDone'; phase: PhaseKey; index: number; total: number }
+  /** How far the running phase is, 0..1 (queue position inside the phase). */
+  | { t: 'progress'; phase: PhaseKey; frac: number }
   | { t: 'section'; phase: PhaseKey; title: string }
+  /** What the engine is working on right now. Shown, but not kept in the log. */
+  | { t: 'note'; msg: string }
   | { t: 'log'; level: LogLevel; msg: string }
-  | { t: 'stat'; phase: PhaseKey; section: string; bytes: number; items: number; errors: number }
+  /** Running total for a section. `live` marks the in-flight updates streamed while a folder is being walked. */
+  | { t: 'stat'; phase: PhaseKey; section: string; bytes: number; items: number; errors: number; live?: boolean }
   | { t: 'done'; dryRun: boolean; freed: number; seconds: number; logPath: string; drives: DriveDelta[] }
   | { t: 'exit'; code: number | null; cancelled: boolean; error?: string }
 
@@ -28,6 +33,9 @@ export interface RunOptions {
   verbose: boolean
   includeNodeModules: boolean
   includeAIHistory: boolean
+  includeDownloads: boolean
+  componentCleanup: boolean
+  disableHibernation: boolean
   skip: PhaseKey[]
   scanPaths: string[]
 }

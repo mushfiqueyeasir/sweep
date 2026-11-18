@@ -43,8 +43,8 @@ function useFit() {
 }
 
 export function HomeView({ cleaner, onAskClean, onOpenLog }: { cleaner: Cleaner; onAskClean: () => void; onOpenLog: (path: string) => void }) {
-  const { state, busy, running, reclaimable, liveTotal, skipped, enabledCount } = cleaner
-  const { stage, progress, result, notice, info } = state
+  const { state, busy, running, reclaimable, liveTotal, skipped, enabledCount, runProgress } = cleaner
+  const { stage, result, notice, info } = state
   const [details, setDetails] = useState(false)
   const [fitRef, fit] = useFit()
 
@@ -58,7 +58,7 @@ export function HomeView({ cleaner, onAskClean, onOpenLog }: { cleaner: Cleaner;
     stage === 'idle' ? 0
     : stage === 'scanned' ? 0.4
     : stage === 'done' ? 1
-    : progress.total ? Math.max(0.05, (progress.index + 0.5) / progress.total) : 0.05
+    : Math.max(0.04, runProgress)
 
   const where = running ? categoryOf(running).title.toLowerCase() : 'your PC'
   const empty = stage === 'scanned' && reclaimable <= 0

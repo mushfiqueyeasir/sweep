@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'motion/react'
-import { Boxes, FolderPlus, FolderSearch, MessageSquareX, Radar, ScrollText, Volume2, X, type LucideIcon } from 'lucide-react'
+import { Boxes, FolderPlus, FolderSearch, HardDriveDownload, MessageSquareX, Moon, PackageMinus, Radar, ScrollText, Volume2, X, type LucideIcon } from 'lucide-react'
 import { bridge } from '../lib/bridge'
 import { CATEGORIES } from '../lib/categories'
 import type { Cleaner } from '../lib/useCleaner'
@@ -34,8 +34,17 @@ export function SettingsView({ cleaner }: { cleaner: Cleaner }) {
             desc="Deletes every node_modules in your projects. You will need to reinstall dependencies afterwards."
             checked={o.includeNodeModules} disabled={busy} onChange={() => setOption({ includeNodeModules: !o.includeNodeModules })} />
           <Row icon={MessageSquareX} danger title="Delete AI chat history"
-            desc="Removes OpenCode sessions and Claude Code transcripts. Frees a lot of space, but cannot be undone."
+            desc="Removes OpenCode sessions, Claude Code transcripts and Cursor chats (Cursor will ask you to sign in again). Frees a lot of space, but cannot be undone."
             checked={o.includeAIHistory} disabled={busy} onChange={() => setOption({ includeAIHistory: !o.includeAIHistory })} />
+          <Row icon={HardDriveDownload} title="Remove downloaded models and test browsers"
+            desc="Chrome's on-device AI model, the Hugging Face cache and Playwright or Puppeteer browsers. They download again when something needs them."
+            checked={o.includeDownloads} disabled={busy} onChange={() => setOption({ includeDownloads: !o.includeDownloads })} />
+          <Row icon={PackageMinus} title="Clean up old Windows update files"
+            desc="Runs Windows' own component cleanup. Installed updates can no longer be uninstalled. Adds a minute or two to the scan and can take over ten minutes to clean."
+            checked={o.componentCleanup} disabled={busy} onChange={() => setOption({ componentCleanup: !o.componentCleanup })} />
+          <Row icon={Moon} title="Turn off hibernation"
+            desc="Deletes the hibernation file, usually several GB. Hibernate and Fast Startup stop working; sleep still works. Stays off until you run powercfg /hibernate on."
+            checked={o.disableHibernation} disabled={busy} onChange={() => setOption({ disableHibernation: !o.disableHibernation })} />
         </Section>
 
         <Section title="Project folders">

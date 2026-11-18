@@ -14,6 +14,12 @@ export interface History { lifetime: number; runs: number; lastAt: number | null
 export interface Options {
   includeNodeModules: boolean
   includeAIHistory: boolean
+  /** Big downloads that come back on demand (AI models, test browsers). */
+  includeDownloads: boolean
+  /** Windows' own component store cleanup (DISM). */
+  componentCleanup: boolean
+  /** Turn hibernation off, which deletes hiberfil.sys. */
+  disableHibernation: boolean
   verbose: boolean
   scanPaths: string[]
   sound: boolean
@@ -28,7 +34,8 @@ interface State {
   /** Per-category totals from the last scan (kept while cleaning). */
   scanTotals: Partial<Record<PhaseKey, number>>
   status: Record<PhaseKey, PhaseStatus>
-  progress: { index: number; total: number }
+  /** How far the phase that is running now has got, 0..1. */
+  phaseFrac: number
   currentLine: string
   logs: LogLine[]
   logSeq: number
@@ -57,6 +64,10 @@ type Action =
 const MAX_LOGS = 800
 const HISTORY_KEY = 'sweep.history.v1'
 const PREFS_KEY = 'sweep.prefs.v1'
+/** Extras that lose data or change how Windows behaves: asked for again every launch. */
+const ONE_SHOT = { includeNodeModules: false, includeAIHistory: false, disableHibernation: false } as const
+/** Options that change what a scan finds, so an existing scan is stale once they flip. */
+const SCAN_OPTIONS = ['includeNodeModules', 'includeAIHistory', 'includeDownloads', 'componentCleanup', 'disableHibernation', 'scanPaths'] as const
 
 const blankStatus = () =>
   Object.fromEntries(PHASE_KEYS.map((k) => [k, 'idle'])) as Record<PhaseKey, PhaseStatus>
@@ -73,7 +84,10 @@ function saveJson(key: string, value: unknown) {
 
 function init(): State {
   const defaults = Object.fromEntries(CATEGORIES.map((c) => [c.key, c.defaultOn])) as Record<PhaseKey, boolean>
-  const baseOptions: Options = { includeNodeModules: false, includeAIHistory: false, verbose: false, scanPaths: [], sound: true, autoScan: true }
+  const baseOptions: Options = {
+    includeNodeModules: false, includeAIHistory: false, includeDownloads: false, componentCleanup: false, disableHibernation: false,
+    verbose: false, scanPaths: [], sound: true, autoScan: true,
+  }
   const prefs = loadJson<{ enabled: Record<PhaseKey, boolean>; options: Options }>(PREFS_KEY, {
     enabled: defaults,
     options: baseOptions,
@@ -82,11 +96,11 @@ function init(): State {
     stage: 'idle',
     enabled: { ...defaults, ...prefs.enabled },
     // Destructive extras never persist as "on" across launches.
-    options: { ...baseOptions, ...prefs.options, includeNodeModules: false, includeAIHistory: false },
+    options: { ...baseOptions, ...prefs.options, ...ONE_SHOT },
     sections: {},
     scanTotals: {},
     status: blankStatus(),
-    progress: { index: 0, total: 0 },
+    phaseFrac: 0,
     currentLine: '',
     logs: [],
     logSeq: 0,
@@ -112,11 +126,16 @@ function applyEvent(s: State, e: RunEvent): State {
     case 'start':
       return { ...s, logPath: e.logPath, layout: e.layout ?? s.layout }
     case 'phase':
-      return { ...s, status: { ...s.status, [e.phase]: 'running' }, progress: { index: e.index - 1, total: e.total } }
+      return { ...s, status: { ...s.status, [e.phase]: 'running' }, phaseFrac: 0 }
     case 'phaseDone':
-      return { ...s, status: { ...s.status, [e.phase]: 'done' }, progress: { index: e.index, total: e.total } }
+      return { ...s, status: { ...s.status, [e.phase]: 'done' }, phaseFrac: 0 }
+    case 'progress':
+      // Never step backwards inside a phase.
+      return s.status[e.phase] === 'running' && e.frac > s.phaseFrac ? { ...s, phaseFrac: e.frac } : s
     case 'section':
       return { ...s, currentLine: e.title }
+    case 'note':
+      return { ...s, currentLine: e.msg }
     case 'log': {
       const logs = s.logs.length >= MAX_LOGS ? s.logs.slice(-MAX_LOGS + 1) : s.logs.slice()
       logs.push({ id: s.logSeq, level: e.level, msg: e.msg })
@@ -149,6 +168,37 @@ function applyEvent(s: State, e: RunEvent): State {
   }
 }
 
+/**
+ * Overall progress of the run, 0..1.
+ *
+ * Scanning: every phase counts the same, and the running one counts for as
+ * far as it has got. Cleaning: the scan already told us how much each phase
+ * holds, so phases are weighted by their bytes and the running one moves with
+ * the bytes actually freed - the arc tracks real work, not a phase counter.
+ */
+function runProgress(s: State, live: Partial<Record<PhaseKey, number>>): number {
+  const phases = PHASE_KEYS.filter((k) => s.status[k] !== 'idle')
+  if (!phases.length) return 0
+  const cleaning = s.stage === 'cleaning'
+  const known = cleaning ? phases.reduce((a, k) => a + (s.scanTotals[k] ?? 0), 0) : 0
+  // A small floor so a phase with nothing to remove still takes a sliver.
+  const floor = known > 0 ? known * 0.02 : 1
+  let sum = 0
+  let done = 0
+  for (const k of phases) {
+    const size = known > 0 ? s.scanTotals[k] ?? 0 : 0
+    const weight = size + floor
+    let frac = s.status[k] === 'done' ? 1 : 0
+    if (s.status[k] === 'running') {
+      frac = s.phaseFrac
+      if (size > 0) frac = Math.max(frac, Math.min(0.98, (live[k] ?? 0) / size))
+    }
+    sum += weight
+    done += weight * frac
+  }
+  return done / sum
+}
+
 function reducer(s: State, a: Action): State {
   switch (a.type) {
     case 'events':
@@ -162,7 +212,7 @@ function reducer(s: State, a: Action): State {
         sections: {},
         scanTotals: a.dryRun ? {} : s.scanTotals,
         status,
-        progress: { index: 0, total: PHASE_KEYS.filter((k) => s.enabled[k]).length },
+        phaseFrac: 0,
         currentLine: 'Starting…',
         logs: [],
         pending: null,
@@ -183,7 +233,7 @@ function reducer(s: State, a: Action): State {
     }
     case 'option': {
       const options = { ...s.options, ...a.patch }
-      const affectsScan = 'includeNodeModules' in a.patch || 'includeAIHistory' in a.patch || 'scanPaths' in a.patch
+      const affectsScan = SCAN_OPTIONS.some((k) => k in a.patch)
       if (affectsScan && (s.stage === 'scanned' || s.stage === 'done')) {
         return { ...s, options, stage: 'idle', sections: {}, scanTotals: {}, result: null }
       }
@@ -226,7 +276,7 @@ export function useCleaner() {
   }, [refreshInfo])
 
   useEffect(() => {
-    saveJson(PREFS_KEY, { enabled: state.enabled, options: { ...state.options, includeNodeModules: false, includeAIHistory: false } })
+    saveJson(PREFS_KEY, { enabled: state.enabled, options: { ...state.options, ...ONE_SHOT } })
   }, [state.enabled, state.options])
 
   // Record a finished cleanup once, then refresh the drive gauges.
@@ -251,6 +301,9 @@ export function useCleaner() {
       verbose: state.options.verbose,
       includeNodeModules: state.options.includeNodeModules,
       includeAIHistory: state.options.includeAIHistory,
+      includeDownloads: state.options.includeDownloads,
+      componentCleanup: state.options.componentCleanup,
+      disableHibernation: state.options.disableHibernation,
       skip: PHASE_KEYS.filter((k) => !state.enabled[k]),
       scanPaths: state.options.scanPaths,
     })
@@ -265,8 +318,9 @@ export function useCleaner() {
     const enabledCount = PHASE_KEYS.filter((k) => state.enabled[k]).length
     const busy = state.stage === 'scanning' || state.stage === 'cleaning'
     const running = PHASE_KEYS.find((k) => state.status[k] === 'running') ?? null
-    return { live, liveTotal, reclaimable, skipped, enabledCount, busy, running }
-  }, [state.sections, state.enabled, state.scanTotals, state.stage, state.status])
+    const runProgressValue = busy ? runProgress(state, live) : 0
+    return { live, liveTotal, reclaimable, skipped, enabledCount, busy, running, runProgress: runProgressValue }
+  }, [state])
 
   return {
     state,

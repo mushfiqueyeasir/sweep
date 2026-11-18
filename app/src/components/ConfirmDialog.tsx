@@ -20,7 +20,10 @@ export function ConfirmDialog({ cleaner, onClose }: { cleaner: Cleaner; onClose:
   const picked = CATEGORIES.filter((c) => state.enabled[c.key])
   const warnings = [
     state.options.includeNodeModules && 'node_modules folders will be deleted. Projects need a reinstall afterwards.',
-    state.options.includeAIHistory && 'AI chat history will be deleted permanently.',
+    state.options.includeAIHistory && state.enabled.ai && 'AI chat history will be deleted permanently. Cursor will ask you to sign in again.',
+    state.options.includeDownloads && (state.enabled.browsers || state.enabled.devtools) && 'Downloaded AI models and test browsers will be removed. They download again when needed.',
+    state.options.componentCleanup && state.enabled.update && 'Old Windows update files will be removed. Installed updates can no longer be uninstalled. This can take over ten minutes.',
+    state.options.disableHibernation && state.enabled.system && 'Hibernation will be turned off. Hibernate and Fast Startup stop working until you turn it back on.',
     state.enabled.docker && 'Docker: unused images, stopped containers and unused volumes will be pruned.',
     state.enabled.recycle && 'The Recycle Bin will be emptied. Those files cannot be restored.',
     state.info && !state.info.isAdmin && 'Not running as administrator: protected system folders will be skipped.',

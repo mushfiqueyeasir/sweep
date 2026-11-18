@@ -145,8 +145,8 @@ ipcMain.handle('sys:info', async () => {
   const cmd = `
 $id  = [Security.Principal.WindowsIdentity]::GetCurrent()
 $adm = (New-Object Security.Principal.WindowsPrincipal($id)).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-$d = @(Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3' | ForEach-Object {
-  @{ root = $_.DeviceID; label = [string]$_.VolumeName; size = [int64]$_.Size; free = [int64]$_.FreeSpace } })
+$d = @([System.IO.DriveInfo]::GetDrives() | Where-Object { $_.DriveType -eq 'Fixed' -and $_.IsReady } | ForEach-Object {
+  @{ root = $_.Name.TrimEnd('\\'); label = [string]$_.VolumeLabel; size = [int64]$_.TotalSize; free = [int64]$_.TotalFreeSpace } })
 @{ isAdmin = [bool]$adm; drives = $d } | ConvertTo-Json -Compress -Depth 4`
   try {
     const info = JSON.parse(await runPs(cmd))
@@ -261,6 +261,9 @@ ipcMain.handle('run:start', async (_e, opts) => {
   if (o.verbose) args.push('-VerboseLog')
   if (o.includeNodeModules) args.push('-IncludeNodeModules')
   if (o.includeAIHistory) args.push('-IncludeAIHistory')
+  if (o.includeDownloads) args.push('-IncludeDownloads')
+  if (o.componentCleanup) args.push('-ComponentCleanup')
+  if (o.disableHibernation) args.push('-DisableHibernation')
 
   const skip = (Array.isArray(o.skip) ? o.skip : []).filter((k) => PHASE_KEYS.includes(k))
   if (skip.length) args.push('-Skip', skip.join(','))

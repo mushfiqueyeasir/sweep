@@ -26,7 +26,8 @@ for you to press **Clean Now**.
 - **Home**: the gauge, one button, and "Review what was found" to switch
   individual categories on or off.
 - **Settings**: categories, deep-clean extras (node_modules, AI chat
-  history), project folders, sounds, scan-on-launch.
+  history, downloaded models, old Windows update files, hibernation),
+  project folders, sounds, scan-on-launch.
 - **About**: lifetime freed, drives, admin status, "Add desktop shortcut".
 
 The app is not code-signed. Windows SmartScreen shows an "unknown
@@ -172,7 +173,10 @@ PowerShell window it will prompt UAC and relaunch itself elevated.
 | `-ScanPaths <p1>,<p2>` | Override the default list of folders that are scanned for project artifacts.      |
 | `-NoDocker`            | Skip Docker cleanup even if Docker is installed.                                  |
 | `-NoAICache`           | Skip the AI tool cache cleanup (Claude, Cursor, DeepSeek, OpenCode, editors).     |
-| `-IncludeAIHistory`    | Also delete AI chat/session history (OpenCode sessions, Claude Code transcripts). Asks first. |
+| `-IncludeAIHistory`    | Also delete AI chat/session history (OpenCode sessions, Claude Code transcripts, Cursor chats). Asks first. |
+| `-IncludeDownloads`    | Also remove big downloads that come back on demand: Chrome's on-device AI model, the Hugging Face cache, Playwright / Puppeteer browsers, the HyperFrames cache. |
+| `-ComponentCleanup`    | Also run Windows' component store cleanup (`Dism /Online /Cleanup-Image /StartComponentCleanup`). Installed updates can no longer be uninstalled. Admin only. |
+| `-DisableHibernation`  | Also turn hibernation off (`powercfg /hibernate off`), which deletes `hiberfil.sys`. Undo with `powercfg /hibernate on`. Admin only. |
 | `-LogPath <file>`      | Use a custom path for the log file.                                               |
 
 ### Examples
@@ -267,8 +271,28 @@ Removes, after a confirmation prompt that shows the total size:
   `snapshot` — all OpenCode sessions
 - Claude Code: transcripts in `~\.claude\projects\*` (each project's
   `memory` folder is kept) and `~\.claude\file-history`
+- Cursor: `%APPDATA%\Cursor\User\globalStorage\state.vscdb` (+ `-wal`/`-shm`/
+  `.backup`) — all Cursor chats. It also holds the sign-in, so Cursor asks
+  you to sign in again
 
 This often frees several GB but **cannot be undone**.
+
+### Deep-clean extras (opt-in)
+
+- **`-IncludeDownloads`**: Chrome's `OptGuideOnDeviceModel` (about 4 GB, comes
+  back if Chrome's built-in AI stays on), `%LOCALAPPDATA%\ms-playwright`,
+  `~\.cache\puppeteer`, `~\.cache\hyperframes` and `~\.cache\huggingface`
+  (or `HF_HOME`; the saved token is kept).
+- **`-ComponentCleanup`**: Windows removes superseded update components from
+  `WinSxS` itself. A scan runs `/AnalyzeComponentStore` to report what is
+  reclaimable (a minute or two); the clean can take over ten minutes.
+- **`-DisableHibernation`**: deletes `hiberfil.sys` by turning hibernation
+  off. Hibernate and Fast Startup stop working; sleep still works.
+
+Also cleaned by default since 1.0.10: Chromium caches of Store apps built on
+WebView2 (WhatsApp and others, `Packages\*\LocalCache\EBWebView`), every
+`%LOCALAPPDATA%\*-updater` folder, and editor extension folders that a newer
+installed version has replaced.
 
 ### Project build artifacts (all drives)
 
@@ -291,6 +315,10 @@ By default it scans:
 
 `.next`, `dist`, `build`, `.cache`, `.turbo`, `.parcel-cache`,
 `.vite`, `.nuxt`, `.svelte-kit`, `.angular`, `out`, `.output`
+
+A matching folder is **kept** when git tracks any file inside it (for
+example a `build/` folder holding committed installer icons). This check
+needs `git` on the PATH.
 
 `node_modules` is **only** removed when you pass `-IncludeNodeModules`,
 and you are asked to confirm before the deletion runs.

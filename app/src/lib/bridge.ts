@@ -62,12 +62,20 @@ function createMock(): Bridge {
       later(() => emit({ t: 'start', dryRun: opts.dryRun, admin: false, phases, logPath: 'C:\\Temp\\WinCleanupLogs\\cleanup_demo.log' }), 0)
       phases.forEach((phase, i) => {
         later(() => emit({ t: 'phase', phase, index: i + 1, total: phases.length }), 260)
-        DEMO[phase].forEach(([section, bytes]) => {
-          later(() => emit({ t: 'log', level: 'INFO', msg: `Cleaning: C:\\Users\\dev\\AppData\\Local\\${section.replace(/\W+/g, '')}` }), 240)
+        DEMO[phase].forEach(([section, bytes], j) => {
+          later(() => {
+            emit({ t: 'progress', phase, frac: j / DEMO[phase].length })
+            emit({ t: 'note', msg: `${opts.dryRun ? 'Scanning' : 'Cleaning'}: C:\\Users\\dev\\AppData\\Local\\${section.replace(/\W+/g, '')}` })
+          }, 120)
+          // running totals while the folder is walked, then the exact figure
+          for (let step = 1; step <= 5; step++) {
+            later(() => emit({ t: 'stat', live: true, phase, section, bytes: Math.round((bytes * step) / 6), items: step * 40, errors: 0 }), 100)
+          }
           later(() => {
             freed += bytes
             emit({ t: 'stat', phase, section, bytes, items: Math.round(bytes / MB / 3), errors: section.includes('Chrome') ? 4 : 0 })
-          }, 300)
+            emit({ t: 'log', level: 'INFO', msg: `${opts.dryRun ? 'Found' : 'Cleaned'}: ${section}` })
+          }, 100)
         })
         later(() => emit({ t: 'phaseDone', phase, index: i + 1, total: phases.length }), 160)
       })
