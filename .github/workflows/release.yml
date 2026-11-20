@@ -35,7 +35,10 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" --title "Sweep $GITHUB_REF_NAME" --generate-notes || true
           gh release upload "$GITHUB_REF_NAME" release/*.exe --clobber
+      # Tag builds are already on the GitHub Release above; keep this copy only briefly
+      # (artifacts count against the account's 0.5 GB Actions storage).
       - uses: actions/upload-artifact@v4
         with:
           name: sweep-windows
           path: app/release/*.exe
+          retention-days: 3
