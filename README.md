@@ -152,7 +152,7 @@ cd frontend && npm install && npm run dev  # website on http://localhost:3000
 1. Set the new `version` in [`app/package.json`](app/package.json).
 2. Commit, then push a matching tag, for example `v1.0.12`.
 
-[The release workflow](.github/workflows/release.yml) builds the installer and the portable build on a Windows runner and publishes them as the latest release. The website's download button, the links in this README and the in-app updater all read the latest release, so nothing else needs to be changed.
+[The release workflow](.github/workflows/release.yml) builds the installer and the portable build on a Windows runner and publishes them as the latest release, then removes the older releases so only the newest is listed. The website's download button, the links in this README and the in-app updater all read the latest release, so nothing else needs to be changed.
 
 ## Feedback
 
