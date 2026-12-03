@@ -40,6 +40,33 @@ export interface RunOptions {
   scanPaths: string[]
 }
 
+export type UpdateStatus = 'idle' | 'checking' | 'current' | 'available' | 'downloading' | 'ready' | 'error'
+
+export interface UpdateState {
+  status: UpdateStatus
+  /** The installed app updates itself; the portable build can only fetch the new file. */
+  mode: 'installed' | 'portable' | 'dev'
+  /** Version that is running now. */
+  current: string
+  /** Newer version on offer, once one is found. */
+  version: string | null
+  /** Plain-text release notes for that version. */
+  notes: string | null
+  /** Download progress, 0..100. */
+  percent: number
+  checkedAt: number | null
+  error: string | null
+}
+
+export interface UpdateBridge {
+  state(): Promise<UpdateState>
+  check(): Promise<UpdateState>
+  download(): Promise<UpdateState>
+  install(): Promise<{ ok: boolean; error?: string }>
+  openReleases(): Promise<boolean>
+  onState(cb: (s: UpdateState) => void): () => void
+}
+
 export interface Bridge {
   minimize(): void
   toggleMaximize(): void
@@ -53,6 +80,7 @@ export interface Bridge {
   openPath(p: string): Promise<boolean>
   readLog(p: string): Promise<{ ok: boolean; text?: string; truncated?: boolean; size?: number; error?: string }>
   createShortcut(): Promise<{ ok: boolean; path?: string; error?: string }>
+  update: UpdateBridge
   start(opts: RunOptions): Promise<{ ok: boolean; error?: string }>
   cancel(): Promise<boolean>
   onEvent(cb: (e: RunEvent) => void): () => void

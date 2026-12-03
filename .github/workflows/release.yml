@@ -1,5 +1,12 @@
-# Builds the Windows installer + portable .exe from app/ and attaches them to
+# Builds the Windows installer + portable .exe from app/ and publishes them as
 # a GitHub Release whenever a version tag (v1.2.3) is pushed.
+#
+# The release is what everything else reads:
+#   - the website's /download link and version number (latest.yml)
+#   - the app's own updater (latest.yml + Sweep-Setup.exe + its .blockmap)
+#   - the README's download buttons (releases/latest/download/Sweep-Setup.exe)
+# So the file names below must stay stable, and the release is only made
+# public once every file is attached.
 name: Release
 
 on:
@@ -23,19 +30,42 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: app/package-lock.json
+      - name: Check the tag matches the app version
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        run: |
+          version="v$(node -p "require('./package.json').version")"
+          if [ "$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match app/package.json ($version). The updater compares these, so they must be the same."
+            exit 1
+          fi
       - run: npm ci
       - run: npm run build
       - name: Package installer and portable build
         run: node node_modules/electron-builder/cli.js --win portable nsis --publish never
+      - name: Check the update manifest was built
+        shell: bash
+        run: |
+          ls -la release
+          test -f release/latest.yml
+          test -f release/Sweep-Setup.exe
+          test -f release/Sweep-Portable.exe
       - name: Publish release
         if: startsWith(github.ref, 'refs/tags/')
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" --title "Sweep $GITHUB_REF_NAME" --generate-notes || true
-          gh release upload "$GITHUB_REF_NAME" release/*.exe --clobber
+          # Draft first: a release with no files must never be "latest", or
+          # downloads and update checks would break while the upload runs.
+          if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release create "$GITHUB_REF_NAME" --draft --title "Sweep $GITHUB_REF_NAME" --generate-notes
+          fi
+          gh release upload "$GITHUB_REF_NAME" release/*.exe release/*.blockmap release/latest.yml --clobber
+          gh release edit "$GITHUB_REF_NAME" --draft=false --latest
       - uses: actions/upload-artifact@v4
         with:
           name: sweep-windows
-          path: app/release/*.exe
+          path: |
+            app/release/*.exe
+            app/release/latest.yml

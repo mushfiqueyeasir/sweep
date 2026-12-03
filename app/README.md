@@ -10,12 +10,11 @@ confirm.
 
 | File | What it is |
 | --- | --- |
-| [**Sweep-1.0.8-setup.exe**](https://github.com/mushfiqueyeasir/sweep/releases/latest/download/Sweep-1.0.8-setup.exe) | Installer. Adds Sweep to the Start menu and puts a shortcut on the desktop. |
-| [**Sweep-1.0.8-portable.exe**](https://github.com/mushfiqueyeasir/sweep/releases/latest/download/Sweep-1.0.8-portable.exe) | Single file, no install. Copy it anywhere and double-click. |
+| [**Sweep-Setup.exe**](https://github.com/mushfiqueyeasir/sweep/releases/latest/download/Sweep-Setup.exe) | Installer. Adds Sweep to the Start menu, puts a shortcut on the desktop and updates itself. |
+| [**Sweep-Portable.exe**](https://github.com/mushfiqueyeasir/sweep/releases/latest/download/Sweep-Portable.exe) | Single file, no install. Copy it anywhere and double-click. |
 
-All versions: [Releases](https://github.com/mushfiqueyeasir/sweep/releases).
-This repository is private, so the links work only while signed in to a
-GitHub account that has access to it.
+Both links always resolve to the newest release. All versions:
+[Releases](https://github.com/mushfiqueyeasir/sweep/releases).
 
 ## Use it
 
@@ -27,12 +26,22 @@ for you to press **Clean Now**.
   individual categories on or off.
 - **Settings**: categories, deep-clean extras (node_modules, AI chat
   history, downloaded models, old Windows update files, hibernation),
-  project folders, sounds, scan-on-launch.
+  project folders, sounds, scan-on-launch, and **Updates**.
 - **About**: lifetime freed, drives, admin status, "Add desktop shortcut".
 
 The app is not code-signed. Windows SmartScreen shows an "unknown
 publisher" prompt on first run, and PCs with **Smart App Control** turned
 on will block it until it is signed with a code-signing certificate.
+
+## Updates
+
+`electron/updater.cjs` checks this repository's latest GitHub release
+(through `electron-updater`) when the app opens and from **Settings ->
+Updates**. The installed app downloads the new installer in the background,
+verifies its checksum and installs it on **Restart and update**; nothing
+installs while a scan or cleanup is running. The portable build cannot
+replace its own file, so it reports the new version and opens the download
+instead. The automatic check can be switched off in Settings.
 
 ## How it finds things
 
@@ -60,12 +69,16 @@ and junctions and symlinks are never followed.
 ```bash
 npm install
 npm run icon      # regenerates build/icon.ico + electron/icon.png
-npm run dist      # builds release/Sweep-<version>-portable.exe
+npm run dist      # builds release/Sweep-Portable.exe
 ```
 
-Pushing a tag like `v1.0.8` runs `.github/workflows/release.yml` (at the repository root), which
-builds the installer and the portable build on a GitHub Windows runner and
-attaches both to a release.
+To release: set `version` in `package.json`, commit, and push a matching tag
+(`v1.0.12` for version `1.0.12`). That runs `.github/workflows/release.yml`
+(at the repository root), which builds the installer and the portable build
+on a GitHub Windows runner and publishes them, with the `latest.yml` update
+manifest, as the latest release. The tag must match the version or the build
+stops, because the updater compares the two. The file names are fixed
+(`Sweep-Setup.exe`, `Sweep-Portable.exe`) so download links never change.
 
 `npm run dev` serves the UI alone in a browser with simulated data;
 `npm start` builds and opens the real app. `npm run dist:installer`

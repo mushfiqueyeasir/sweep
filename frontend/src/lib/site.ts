@@ -17,12 +17,22 @@ export const site = {
     'Sweep is a free Windows 10 and 11 app that finds temp files, caches and developer build leftovers on every drive, shows you exactly what it found, and cleans it in one click.',
   shortDescription: 'Clean junk files, caches and build leftovers on Windows in one click.',
   locale: 'en_US',
-  version: '1.0.8',
+  /**
+   * Fallbacks only. The live values come from the latest GitHub release (see
+   * lib/release.ts); these show if GitHub cannot be reached.
+   */
+  version: '1.0.11',
   platform: 'Windows 10 and 11 (64-bit)',
   downloadSize: '100 MB',
   price: 'Free',
   /** Internal route that redirects to the installer. Link to this everywhere. */
   downloadPath: '/download',
+  /** Source code and releases. Every download comes from the latest release here. */
+  repo: {
+    owner: 'mushfiqueyeasir',
+    name: 'sweep',
+    url: 'https://github.com/mushfiqueyeasir/sweep',
+  },
   company: {
     name: 'Reverb Solution',
     url: 'https://www.reverbsolution.com',
@@ -31,15 +41,6 @@ export const site = {
   /** Brand colours, mirrored from the desktop app. */
   theme: { gold: '#ffc61a', goldDeep: '#f5a800', ink: '#1b1e28', paper: '#eef0f5' },
 } as const
-
-/**
- * Where `/download` sends visitors: the installer on Google Drive, as a
- * direct-download link (no preview page). For a new release, upload the new
- * installer and swap the file id here, or set the SWEEP_DOWNLOAD_URL
- * environment variable to serve it from somewhere else.
- */
-export const DEFAULT_DOWNLOAD_URL =
-  'https://drive.usercontent.google.com/download?id=1Q2DUIz6iaH5-13lx89AMo_78u37LhydU&export=download&confirm=t'
 
 /** Default document title: "Sweep — One-click disk cleanup for Windows". */
 export const defaultTitle = `${site.name} — ${site.tagline}`

@@ -1,11 +1,12 @@
 import { buildFaqStructuredData, buildStructuredData, serializeJsonLd } from '@/lib/structured-data'
 
 /** Site-wide structured data: Organization, WebSite and SoftwareApplication. */
-export default function JsonLd() {
+export default async function JsonLd() {
+  const data = await buildStructuredData()
   return (
     <script
       type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: serializeJsonLd(buildStructuredData()) }}
+      dangerouslySetInnerHTML={{ __html: serializeJsonLd(data) }}
     />
   )
 }

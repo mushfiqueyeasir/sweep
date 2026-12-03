@@ -1,7 +1,7 @@
 {
   "name": "sweep",
   "productName": "Sweep",
-  "version": "1.0.10",
+  "version": "1.0.11",
   "description": "Sweep - one-click disk cleanup for Windows, by Reverb Solution",
   "author": "Reverb Solution",
   "license": "UNLICENSED",
@@ -75,10 +75,10 @@
       ]
     },
     "portable": {
-      "artifactName": "Sweep-${version}-portable.exe"
+      "artifactName": "Sweep-Portable.exe"
     },
     "nsis": {
-      "artifactName": "Sweep-${version}-setup.exe",
+      "artifactName": "Sweep-Setup.exe",
       "oneClick": false,
       "perMachine": true,
       "allowToChangeInstallationDirectory": true,
@@ -88,7 +88,22 @@
       "shortcutName": "Sweep",
       "createStartMenuShortcut": true
     },
-    "copyright": "Copyright © 2026 Reverb Solution. All rights reserved."
+    "copyright": "Copyright © 2026 Reverb Solution. All rights reserved.",
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "mushfiqueyeasir",
+        "repo": "sweep",
+        "releaseType": "release"
+      }
+    ]
   },
-  "homepage": "https://sweep.reverbsolution.com"
+  "homepage": "https://sweep.reverbsolution.com",
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mushfiqueyeasir/sweep.git"
+  }
 }

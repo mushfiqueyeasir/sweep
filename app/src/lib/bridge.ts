@@ -1,4 +1,4 @@
-import type { Bridge, PhaseKey, RunEvent, RunOptions } from './types'
+import type { Bridge, PhaseKey, RunEvent, RunOptions, UpdateBridge, UpdateState } from './types'
 
 // Inside Electron the preload script provides window.sweep. In a plain
 // browser (vite dev / UI preview) we fall back to a simulated run so the
@@ -15,6 +15,33 @@ const DEMO: Record<PhaseKey, [string, number][]> = {
   ai: [['Claude Desktop Cache', 640 * MB], ['VS Code Cache', 910 * MB], ['Cursor Cache', 520 * MB]],
   projects: [['Project: .next', 2.8 * GB], ['Project: dist', 730 * MB], ['Project: build', 410 * MB]],
   docker: [['Docker', 5.1 * GB]],
+}
+
+// Simulated updater for the browser preview: finds 9.9.9 and "downloads" it.
+function createMockUpdater(): UpdateBridge {
+  const listeners = new Set<(s: UpdateState) => void>()
+  let state: UpdateState = { status: 'idle', mode: 'installed', current: '1.0.0', version: null, notes: null, percent: 0, checkedAt: null, error: null }
+  const push = (patch: Partial<UpdateState>) => { state = { ...state, ...patch }; listeners.forEach((l) => l(state)) }
+  const wait = (ms: number) => new Promise((r) => window.setTimeout(r, ms))
+  return {
+    state: async () => state,
+    check: async () => {
+      if (state.status === 'checking' || state.status === 'downloading' || state.status === 'ready') return state
+      push({ status: 'checking', error: null })
+      await wait(900)
+      push({ status: 'available', version: '9.9.9', notes: '• Faster scanning on large drives\n• New update checker in Settings', checkedAt: Date.now() })
+      return state
+    },
+    download: async () => {
+      if (state.status !== 'available') return state
+      for (let p = 0; p <= 100; p += 10) { push({ status: 'downloading', percent: p }); await wait(140) }
+      push({ status: 'ready', percent: 100 })
+      return state
+    },
+    install: async () => ({ ok: false, error: 'Installing works in the desktop app only.' }),
+    openReleases: async () => true,
+    onState: (cb) => { listeners.add(cb); return () => listeners.delete(cb) },
+  }
 }
 
 function createMock(): Bridge {
@@ -53,6 +80,7 @@ function createMock(): Bridge {
       ].join('\n'),
     }),
     createShortcut: async () => ({ ok: false, error: 'Shortcuts are only available in the desktop app.' }),
+    update: createMockUpdater(),
     start: async (opts: RunOptions) => {
       clear()
       const phases = (Object.keys(DEMO) as PhaseKey[]).filter((k) => !opts.skip.includes(k))

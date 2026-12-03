@@ -5,6 +5,7 @@ const { app, BrowserWindow, ipcMain, shell, dialog, screen } = require('electron
 const { spawn, execFile } = require('node:child_process')
 const path = require('node:path')
 const fs = require('node:fs')
+const { initUpdater } = require('./updater.cjs')
 
 const isDev = !app.isPackaged
 const APP_ID = 'dev.sweep.cleaner'
@@ -319,6 +320,9 @@ ipcMain.handle('run:cancel', async () => {
   killChild()
   return true
 })
+
+// ---------------------------------------------------------------- updates
+initUpdater({ getWindow: () => win, isBusy: () => !!child })
 
 // ---------------------------------------------------------------- lifecycle
 if (!app.requestSingleInstanceLock()) {

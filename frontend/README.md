@@ -13,7 +13,8 @@ npm run build
 
 | Path | What it is |
 | --- | --- |
-| `src/lib/site.ts` | Product facts: name, canonical URL, version, company, default download URL. |
+| `src/lib/site.ts` | Product facts: name, canonical URL, repository, company, fallback version. |
+| `src/lib/release.ts` | Looks up the latest GitHub release (version, installer link, size). |
 | `src/content/product.ts` | Marketing copy: categories, features, steps, FAQ. Feeds the page, the FAQ structured data and `llms.txt`. |
 | `src/app/page.tsx`, `src/components/` | The landing page. |
 | `src/app/layout.tsx` | Fonts, metadata, structured data. |
@@ -24,10 +25,12 @@ npm run build
 ## The download link
 
 Every download button points at `/download`, which redirects to the installer
-on Google Drive (`DEFAULT_DOWNLOAD_URL` in `src/lib/site.ts`, a direct-download
-link). To ship a new app version, upload the new installer, swap the file id in
-that URL and update `version` in `src/lib/site.ts`. The Drive file must stay
-shared as "Anyone with the link".
+of the latest GitHub release. The site reads that release's `latest.yml` (the
+same manifest the app's updater uses), cached for five minutes, so the link,
+the version number and the download size follow each new release on their
+own. Nothing here needs editing when a version ships. If GitHub cannot be
+reached, `/download` falls back to the releases page and the version falls
+back to the value in `src/lib/site.ts`.
 
 To serve the installer from somewhere else instead, set the
 `SWEEP_DOWNLOAD_URL` environment variable in the Vercel project; no rebuild is
@@ -35,7 +38,6 @@ needed.
 
 ## Deploying
 
-The Vercel project uses `frontend/` as its root directory. When a new app
-version ships, update `version` in `src/lib/site.ts`.
+The Vercel project uses `frontend/` as its root directory.
 
 Copyright © Reverb Solution. All rights reserved.

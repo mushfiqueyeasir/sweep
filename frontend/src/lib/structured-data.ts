@@ -1,4 +1,5 @@
 import { categories, faq } from '@/content/product'
+import { getReleaseFacts } from '@/lib/release'
 import { absoluteUrl, site } from '@/lib/site'
 
 const organizationId = `${site.company.url}/#organization`
@@ -10,7 +11,8 @@ const softwareId = absoluteUrl('/#software')
  * No ratings or reviews: there are none to report. Site-wide; the FAQ has its
  * own builder because it may only appear on the page that shows the FAQ.
  */
-export function buildStructuredData() {
+export async function buildStructuredData() {
+  const { version, downloadSize } = await getReleaseFacts()
   return {
     '@context': 'https://schema.org',
     '@graph': [
@@ -38,9 +40,11 @@ export function buildStructuredData() {
         image: absoluteUrl('/brand/icon-512.png'),
         operatingSystem: 'Windows 10, Windows 11',
         applicationCategory: 'UtilitiesApplication',
-        softwareVersion: site.version,
+        softwareVersion: version,
         downloadUrl: absoluteUrl(site.downloadPath),
-        fileSize: site.downloadSize,
+        fileSize: downloadSize,
+        releaseNotes: `${site.repo.url}/releases/latest`,
+        sameAs: site.repo.url,
         featureList: categories.map((c) => c.title),
         offers: {
           '@type': 'Offer',

@@ -20,7 +20,7 @@ const STATUS: Record<Stage, { label: string; dot: string; pulse?: boolean }> = {
   done: { label: 'All clean', dot: 'bg-ok' },
 }
 
-export function Sidebar({ view, onView, cleaner }: { view: View; onView: (v: View) => void; cleaner: Cleaner }) {
+export function Sidebar({ view, onView, cleaner, updateReady }: { view: View; onView: (v: View) => void; cleaner: Cleaner; updateReady?: boolean }) {
   const status = STATUS[cleaner.state.stage]
   const sound = cleaner.state.options.sound
 
@@ -58,6 +58,13 @@ export function Sidebar({ view, onView, cleaner }: { view: View; onView: (v: Vie
               )}
               <Icon size={21} strokeWidth={active ? 2.4 : 1.8} className="relative transition-transform duration-300 ease-out group-hover:-rotate-12 group-hover:scale-110" fill={active && key === 'home' ? 'currentColor' : 'none'} aria-hidden="true" />
               <span className="relative max-[430px]:sr-only">{label}</span>
+              {key === 'settings' && updateReady && (
+                <span className="relative ml-auto flex size-2.5 max-md:ml-0">
+                  <span className="absolute inline-flex size-full animate-ping rounded-full bg-bolt-deep opacity-70" />
+                  <span className="relative inline-flex size-2.5 rounded-full bg-bolt-deep" />
+                  <span className="sr-only">Update available</span>
+                </span>
+              )}
             </button>
           )
         })}

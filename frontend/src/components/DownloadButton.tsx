@@ -17,7 +17,7 @@ export function DownloadButton({
   className?: string
 }) {
   const small = size === 'sm'
-  const name = label.toLowerCase().includes('windows') ? `${label}: ${site.name} ${site.version}` : `${label} ${site.name} for Windows`
+  const name = label.toLowerCase().includes('windows') ? `${label}: ${site.name}` : `${label} ${site.name} for Windows`
   return (
     <a
       href={site.downloadPath}

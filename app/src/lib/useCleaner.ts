@@ -24,6 +24,8 @@ export interface Options {
   scanPaths: string[]
   sound: boolean
   autoScan: boolean
+  /** Look for a new version each time the app opens. */
+  autoUpdate: boolean
 }
 
 interface State {
@@ -86,7 +88,7 @@ function init(): State {
   const defaults = Object.fromEntries(CATEGORIES.map((c) => [c.key, c.defaultOn])) as Record<PhaseKey, boolean>
   const baseOptions: Options = {
     includeNodeModules: false, includeAIHistory: false, includeDownloads: false, componentCleanup: false, disableHibernation: false,
-    verbose: false, scanPaths: [], sound: true, autoScan: true,
+    verbose: false, scanPaths: [], sound: true, autoScan: true, autoUpdate: true,
   }
   const prefs = loadJson<{ enabled: Record<PhaseKey, boolean>; options: Options }>(PREFS_KEY, {
     enabled: defaults,

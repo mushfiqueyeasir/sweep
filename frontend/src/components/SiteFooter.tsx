@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { cacheLife } from 'next/cache'
 import { ArrowUp, ArrowUpRight } from 'lucide-react'
+import { getReleaseFacts } from '@/lib/release'
 import { copyright, site } from '@/lib/site'
 import { Bolt } from './Bolt'
 import { DownloadButton } from './DownloadButton'
@@ -18,10 +19,11 @@ async function Copyright() {
   return <p className={s.copy}>{copyright()}</p>
 }
 
-const FACTS = [`Version ${site.version}`, site.platform, site.price] as const
-
 /** Site footer. Server component with no props. */
-export function SiteFooter() {
+export async function SiteFooter() {
+  const { version } = await getReleaseFacts()
+  const FACTS = [`Version ${version}`, site.platform, site.price]
+
   return (
     <footer className={s.footer}>
       <div className={`container ${s.inner}`}>

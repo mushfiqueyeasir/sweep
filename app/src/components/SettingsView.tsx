@@ -1,11 +1,13 @@
 import { AnimatePresence, motion } from 'motion/react'
-import { Boxes, FolderPlus, FolderSearch, HardDriveDownload, MessageSquareX, Moon, PackageMinus, Radar, ScrollText, Volume2, X, type LucideIcon } from 'lucide-react'
+import { Boxes, FolderPlus, FolderSearch, HardDriveDownload, MessageSquareX, Moon, PackageMinus, Radar, RefreshCw, ScrollText, Volume2, X, type LucideIcon } from 'lucide-react'
 import { bridge } from '../lib/bridge'
 import { CATEGORIES } from '../lib/categories'
 import type { Cleaner } from '../lib/useCleaner'
+import type { Updater } from '../lib/useUpdater'
+import { UpdateCard } from './UpdateCard'
 import { Button, EASE, Glass, Toggle, cn } from './ui'
 
-export function SettingsView({ cleaner }: { cleaner: Cleaner }) {
+export function SettingsView({ cleaner, updater }: { cleaner: Cleaner; updater: Updater }) {
   const { state, busy, setOption } = cleaner
   const o = state.options
 
@@ -84,6 +86,12 @@ export function SettingsView({ cleaner }: { cleaner: Cleaner }) {
             checked={o.autoScan} onChange={() => setOption({ autoScan: !o.autoScan })} />
           <Row icon={ScrollText} title="Detailed log" desc="Record every file and folder in the log file. Slower on very large cleanups."
             checked={o.verbose} disabled={busy} onChange={() => setOption({ verbose: !o.verbose })} />
+        </Section>
+
+        <Section title="Updates">
+          <UpdateCard updater={updater} busy={busy} />
+          <Row icon={RefreshCw} title="Check for updates automatically" desc="Looks for a new version each time Sweep opens. Nothing installs until you say so."
+            checked={o.autoUpdate} onChange={() => setOption({ autoUpdate: !o.autoUpdate })} />
         </Section>
       </motion.div>
     </div>

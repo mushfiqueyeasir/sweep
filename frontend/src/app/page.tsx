@@ -23,6 +23,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { categories, faq, features, steps } from '@/content/product'
+import { getReleaseFacts } from '@/lib/release'
 import { site } from '@/lib/site'
 import { AppWindow } from '@/components/AppWindow'
 import { Bolt } from '@/components/Bolt'
@@ -99,13 +100,15 @@ const DEV = [
 
 const category = (key: string) => categories.find((c) => c.key === key)!
 
-const META = [`Version ${site.version}`, 'Windows 10 & 11']
 
 /** "One-click disk cleanup for Windows", with the gold word picked out. */
 const HEADLINE = site.tagline.split(' ')
 const GOLD_WORD = 'cleanup'
 
-export default function Home() {
+export default async function Home() {
+  const { version } = await getReleaseFacts()
+  const META = [`Version ${version}`, 'Windows 10 & 11']
+
   return (
     <>
       <FaqJsonLd />

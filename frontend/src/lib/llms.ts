@@ -1,22 +1,31 @@
 import { categories, faq, features, steps } from '@/content/product'
+import { getReleaseFacts } from '@/lib/release'
 import { absoluteUrl, site } from '@/lib/site'
 
 const home = absoluteUrl('/')
 const download = absoluteUrl(site.downloadPath)
 
-const facts = [
-  `Price: ${site.price}`,
-  `Platform: ${site.platform}`,
-  `Current version: ${site.version}`,
-  `Download size: about ${site.downloadSize}`,
-  `Publisher: ${site.company.name} (${site.company.url})`,
-]
+async function buildFacts() {
+  const { version, downloadSize } = await getReleaseFacts()
+  return {
+    version,
+    facts: [
+      `Price: ${site.price}`,
+      `Platform: ${site.platform}`,
+      `Current version: ${version}`,
+      `Download size: about ${downloadSize}`,
+      `Publisher: ${site.company.name} (${site.company.url})`,
+      `Source code and releases: ${site.repo.url}`,
+    ],
+  }
+}
 
 const safetyFeature = features.find((f) => f.title === 'Safe by design')
 const scanFeature = features.find((f) => f.title === 'Scan first, clean second')
 
 /** Short index in the llmstxt.org format. */
-export function buildLlmsTxt(): string {
+export async function buildLlmsTxt(): Promise<string> {
+  const { version, facts } = await buildFacts()
   const lines = [
     `# ${site.name}`,
     '',
@@ -42,7 +51,7 @@ export function buildLlmsTxt(): string {
     '',
     '## Download',
     '',
-    `- [Download ${site.name} for Windows](${download}): Redirects to the installer for version ${site.version}. ${site.price}, ${site.platform}.`,
+    `- [Download ${site.name} for Windows](${download}): Redirects to the installer of the latest release on GitHub, currently version ${version}. ${site.price}, ${site.platform}.`,
     '',
     '## FAQ',
     '',
@@ -59,7 +68,8 @@ export function buildLlmsTxt(): string {
 }
 
 /** Full plain-Markdown product description and complete FAQ. */
-export function buildLlmsFullTxt(): string {
+export async function buildLlmsFullTxt(): Promise<string> {
+  const { facts } = await buildFacts()
   const lines = [
     `# ${site.name}`,
     '',
@@ -73,6 +83,7 @@ export function buildLlmsFullTxt(): string {
     ...facts.map((f) => `- ${f}`),
     `- Website: ${home}`,
     `- Download: ${download}`,
+    `- All releases: ${site.repo.url}/releases`,
     '',
     '## What it cleans',
     '',

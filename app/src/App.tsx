@@ -3,6 +3,7 @@ import gsap from 'gsap'
 import { AnimatePresence, motion } from 'motion/react'
 import { sfx } from './lib/sound'
 import { useCleaner } from './lib/useCleaner'
+import { useUpdater } from './lib/useUpdater'
 import { AboutView } from './components/AboutView'
 import { Backdrop, Lightning, ResizeGrips, WindowControls } from './components/Chrome'
 import { bridge } from './lib/bridge'
@@ -15,6 +16,7 @@ import { Sidebar, type View } from './components/Sidebar'
 export default function App() {
   const cleaner = useCleaner()
   const { stage, options } = cleaner.state
+  const updater = useUpdater(options.autoUpdate)
   const [view, setView] = useState<View>('home')
   const [confirming, setConfirming] = useState(false)
   const [logFile, setLogFile] = useState<string | null>(null)
@@ -100,7 +102,7 @@ export default function App() {
     >
       <Backdrop />
       <WindowControls />
-      <Sidebar view={view} onView={setView} cleaner={cleaner} />
+      <Sidebar view={view} onView={setView} cleaner={cleaner} updateReady={updater.pending} />
 
       <main className="gs-pane glass relative z-10 min-h-0 min-w-0 flex-1 overflow-hidden rounded-[30px] max-md:rounded-[24px]">
         <Lightning busy={cleaner.busy} strike={strike} />
@@ -114,7 +116,7 @@ export default function App() {
             transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
           >
             {view === 'home' && <HomeView cleaner={cleaner} onAskClean={() => setConfirming(true)} onOpenLog={setLogFile} />}
-            {view === 'settings' && <SettingsView cleaner={cleaner} />}
+            {view === 'settings' && <SettingsView cleaner={cleaner} updater={updater} />}
             {view === 'about' && <AboutView cleaner={cleaner} onOpenLog={setLogFile} />}
           </motion.div>
         </AnimatePresence>
