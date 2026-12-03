@@ -63,25 +63,6 @@ jobs:
           fi
           gh release upload "$GITHUB_REF_NAME" release/*.exe release/*.blockmap release/latest.yml --clobber
           gh release edit "$GITHUB_REF_NAME" --draft=false --latest
-      # Only the newest release is kept. Runs last and only once the new one is
-      # public, so there is never a moment with nothing to download. The git
-      # tags of older versions stay.
-      - name: Remove older releases
-        if: startsWith(github.ref, 'refs/tags/')
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          latest="$(gh release view --json tagName --jq .tagName)"
-          if [ "$latest" != "$GITHUB_REF_NAME" ]; then
-            echo "::warning::Latest release is $latest, not $GITHUB_REF_NAME. Nothing was removed."
-            exit 0
-          fi
-          gh release list --limit 100 --json tagName --jq '.[].tagName' | while read -r tag; do
-            if [ "$tag" != "$GITHUB_REF_NAME" ]; then
-              gh release delete "$tag" --yes && echo "Removed release $tag"
-            fi
-          done
       # Tag builds are on the GitHub Release, so no artifact copy is stored for
       # them. A manual run has no release, so it keeps its build for 3 days
       # (artifacts count against the account's 0.5 GB Actions storage).
