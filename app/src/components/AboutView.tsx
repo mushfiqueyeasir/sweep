@@ -109,7 +109,7 @@ export function AboutView({ cleaner, onOpenLog }: { cleaner: Cleaner; onOpenLog:
           </div>
         </Glass>
 
-        <p className="pb-1 text-center text-xs text-soft">© {new Date().getFullYear()} Reverb Solution. All rights reserved.</p>
+        <p className="pb-1 text-center text-xs text-soft">© {new Date().getFullYear()} Reverb Solution. Open source under the MIT License.</p>
       </motion.div>
     </div>
   )

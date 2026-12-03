@@ -1,7 +1,13 @@
 'use client'
 
 import { useEffect } from 'react'
-import gsap from 'gsap'
+import { animate, stagger } from 'motion'
+
+const OUT_EXPO = [0.16, 1, 0.3, 1] as const
+const OUT_CUBIC = [0.22, 1, 0.36, 1] as const
+const OUT_QUAD = [0.25, 1, 0.5, 1] as const
+/** Everything starts this long after the page is interactive. */
+const START = 0.5
 
 /**
  * Hero choreography for the app-window recreation, the same beats the
@@ -18,39 +24,51 @@ export function HeroFx({ target = 'app-window' }: { target?: string }) {
     const root = document.getElementById(target)
     if (!root || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
 
+    const all = (name: string) => Array.from(root.querySelectorAll<HTMLElement | SVGElement>(`[data-fx="${name}"]`))
     const num = root.querySelector<HTMLElement>('[data-fx="num"]')
     const final = num?.dataset.value ?? num?.textContent ?? ''
     const end = Number.parseFloat(final)
     const decimals = (final.split('.')[1] ?? '').length
 
-    const ctx = gsap.context(() => {
-      const tl = gsap.timeline({ delay: 0.5, defaults: { ease: 'power4.out' } })
-      tl.fromTo('[data-fx="ring"]', { scale: 0.92 }, { scale: 1, duration: 1.1, ease: 'elastic.out(1, 0.45)' }, 0)
-      tl.fromTo(
-        '[data-fx="arc"]',
-        { strokeDashoffset: 1000, opacity: 0 },
-        { strokeDashoffset: 600, opacity: 1, duration: 1.3, ease: 'power3.out' },
-        0.1,
-      )
-      if (num && Number.isFinite(end)) {
-        const counter = { v: 0 }
-        tl.to(counter, {
-          v: end, duration: 1.3, ease: 'power2.out',
-          onUpdate: () => { num.textContent = counter.v.toFixed(decimals) },
-          onComplete: () => { num.textContent = final },
-        }, 0.1)
-      }
-      tl.fromTo(
-        '[data-fx="word"]',
-        { yPercent: 120, rotate: 5, opacity: 0 },
-        { yPercent: 0, rotate: 0, opacity: 1, duration: 0.85, stagger: 0.07 },
-        0.2,
-      )
-      tl.fromTo('[data-fx="cta"]', { scale: 0.6, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.9, ease: 'elastic.out(1, 0.55)' }, 0.6)
-    }, root)
+    const ring = all('ring')
+    const arcs = all('arc')
+    const words = all('word')
+    const cta = all('cta')
+    const touched = [...ring, ...arcs, ...words, ...cta]
+    const running: { stop: () => void }[] = []
+
+    if (ring.length) running.push(animate(ring, { scale: [0.92, 1] }, { type: 'spring', duration: 1.1, bounce: 0.6, delay: START }))
+    if (arcs.length) {
+      running.push(animate(arcs, { opacity: [0, 1] }, { duration: 1.3, ease: OUT_CUBIC, delay: START + 0.1 }))
+      running.push(animate(1000, 600, {
+        duration: 1.3, ease: OUT_CUBIC, delay: START + 0.1,
+        onUpdate: (v) => arcs.forEach((a) => { a.style.strokeDashoffset = String(v) }),
+      }))
+    }
+    if (num && Number.isFinite(end)) {
+      running.push(animate(0, end, {
+        duration: 1.3, ease: OUT_QUAD, delay: START + 0.1,
+        onUpdate: (v) => { num.textContent = v.toFixed(decimals) },
+        onComplete: () => { num.textContent = final },
+      }))
+    }
+    if (words.length) {
+      running.push(animate(
+        words,
+        { y: ['120%', '0%'], rotate: [5, 0], opacity: [0, 1] },
+        { duration: 0.85, ease: OUT_EXPO, delay: stagger(0.07, { startDelay: START + 0.2 }) },
+      ))
+    }
+    if (cta.length) {
+      running.push(animate(cta, { scale: [0.6, 1], opacity: [0, 1] }, { type: 'spring', duration: 0.9, bounce: 0.5, delay: START + 0.6 }))
+    }
 
     return () => {
-      ctx.revert()
+      running.forEach((a) => a.stop())
+      // Hand the elements back to the stylesheet exactly as it had them.
+      touched.forEach((el) => {
+        for (const prop of ['transform', 'opacity', 'stroke-dashoffset']) el.style.removeProperty(prop)
+      })
       if (num) num.textContent = final
     }
   }, [target])

@@ -11,6 +11,7 @@ async function buildFacts() {
     version,
     facts: [
       `Price: ${site.price}`,
+      `License: open source, ${site.license}`,
       `Platform: ${site.platform}`,
       `Current version: ${version}`,
       `Download size: about ${downloadSize}`,
@@ -31,7 +32,7 @@ export async function buildLlmsTxt(): Promise<string> {
     '',
     `> ${site.description}`,
     '',
-    `${site.name} (${site.tagline}) is made by ${site.company.name}. ${facts.slice(0, 4).join('. ')}.`,
+    `${site.name} (${site.tagline}) is made by ${site.company.name}. ${facts.slice(0, 5).join('. ')}.`,
     '',
     '## Product overview',
     '',
@@ -47,7 +48,7 @@ export async function buildLlmsTxt(): Promise<string> {
     ...[scanFeature, safetyFeature]
       .filter((f) => f !== undefined)
       .map((f) => `- [${f.title}](${absoluteUrl('/#safety')}): ${f.desc}`),
-    `- [Privacy](${absoluteUrl('/privacy')}): ${site.name} runs entirely on your PC and does not upload files, file names or scan results.`,
+    `- [Privacy](${absoluteUrl('/privacy')}): ${site.name} does not upload files, file names or scan results. It only contacts GitHub to check for updates.`,
     '',
     '## Download',
     '',
@@ -61,7 +62,7 @@ export async function buildLlmsTxt(): Promise<string> {
     '',
     `- [${site.company.name}](${site.company.url}): The company that builds and maintains ${site.name}.`,
     `- [Privacy policy](${absoluteUrl('/privacy')}): What ${site.name} and this website do and do not collect.`,
-    `- [Terms of use](${absoluteUrl('/terms')}): Licence, warranty disclaimer and ownership.`,
+    `- [Terms of use](${absoluteUrl('/terms')}): Open-source licence and warranty disclaimer.`,
     '',
   ]
   return lines.join('\n')
@@ -101,11 +102,11 @@ export async function buildLlmsFullTxt(): Promise<string> {
     ...faq.flatMap((item) => [`### ${item.q}`, '', item.a, '']),
     '## Privacy',
     '',
-    `${site.name} runs entirely on your PC. It does not upload files, file names or scan results, it has no account, and it has no telemetry. Details: ${absoluteUrl('/privacy')}`,
+    `${site.name} does its work on your PC. It does not upload files, file names or scan results, it has no account, and it has no telemetry. The only network use is checking GitHub for a new version and downloading it when you choose to update. Details: ${absoluteUrl('/privacy')}`,
     '',
     '## Terms',
     '',
-    `${site.name} is provided as-is, without warranty. Cleaning permanently deletes files. ${site.name} is owned by ${site.company.name}; all rights reserved. Details: ${absoluteUrl('/terms')}`,
+    `${site.name} is provided as-is, without warranty. Cleaning permanently deletes files. ${site.name} is open source under the ${site.license}; the source code is at ${site.repo.url}. Details: ${absoluteUrl('/terms')}`,
     '',
     '## Company',
     '',

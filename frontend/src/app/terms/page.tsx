@@ -6,7 +6,7 @@ import styles from '../legal.module.css'
 
 export const metadata = pageMetadata({
   title: 'Terms',
-  description: `Terms of use for ${site.name}: provided as-is without warranty, cleaning permanently deletes files, and ${site.name} is owned by ${site.company.name}.`,
+  description: `Terms of use for ${site.name}: provided as-is without warranty, cleaning permanently deletes files, and ${site.name} is open source under the ${site.license}.`,
   path: '/terms',
 })
 
@@ -42,9 +42,15 @@ export default function TermsPage() {
         </section>
 
         <section className={styles.section}>
-          <h2>Ownership</h2>
+          <h2>Open source</h2>
           <p>
-            {site.name} is owned by {site.company.name}. All rights reserved.
+            {site.name} is open source under the {site.license}. You may use, copy, modify and
+            share the code under that licence; the full text and the source code are in{' '}
+            <a href={site.repo.url}>the {site.name} repository on GitHub</a>.
+          </p>
+          <p>
+            The {site.name} name and logo belong to {site.company.name} and are not covered by the
+            code licence.
           </p>
         </section>
 

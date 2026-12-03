@@ -40,4 +40,4 @@ needed.
 
 The Vercel project uses `frontend/` as its root directory.
 
-Copyright © Reverb Solution. All rights reserved.
+MIT. Copyright © Reverb Solution. See [LICENSE](../LICENSE).

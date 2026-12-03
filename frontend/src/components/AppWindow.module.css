@@ -397,10 +397,10 @@
 }
 
 /* ------------------------------------------------- entrance pre-state
-   Only when scripts will run and motion is welcome: HeroFx (GSAP) plays
+   Only when scripts will run and motion is welcome: HeroFx (Motion) plays
    these in. If the script never arrives, the failsafe shows everything. */
 @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
-  /* opacity only: GSAP owns the transforms */
+  /* opacity only: HeroFx owns the transforms */
   .win [data-fx='word'] {
     opacity: 0;
     animation: failsafe 0.01s linear 6s forwards;

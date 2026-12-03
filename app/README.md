@@ -1,7 +1,7 @@
 # Sweep desktop app
 
 A one-click disk cleanup app for Windows. Sweep is a desktop front end
-(Electron + React + Tailwind + Framer Motion + GSAP) for the `cleanup.ps1`
+(Electron + React + Tailwind + Motion) for the `cleanup.ps1`
 engine documented further down: it scans for temp files, caches and build
 leftovers on every drive, shows what it found, and deletes only after you
 confirm.
@@ -391,5 +391,4 @@ not affected.**
 
 ## License
 
-Copyright © Reverb Solution. All rights reserved. Sweep is proprietary
-software; this source is not licensed for redistribution.
+MIT. Copyright © Reverb Solution. See [LICENSE](../LICENSE).

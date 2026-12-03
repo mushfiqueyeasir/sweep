@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import gsap from 'gsap'
-import { motion } from 'motion/react'
+import { animate, motion } from 'motion/react'
 import { Copy, Minus, Square, X } from 'lucide-react'
 import { bridge } from '../lib/bridge'
 import { cn } from './ui'
@@ -126,35 +125,71 @@ export function Lightning({ busy, strike }: { busy: boolean; strike: number }) {
   useLayoutEffect(() => {
     if (!root.current || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     let alive = true
-    const ctx = gsap.context(() => {
-      const layer = root.current!.querySelector('.gs-storm')
-      const pulses = gsap.utils.toArray<SVGPathElement>('.gs-pulse')
-      const lengths = pulses.map((p) => p.getTotalLength())
-      pulses.forEach((p, i) => gsap.set(p, { strokeDasharray: `${lengths[i] * 0.16} ${lengths[i] * 1.2}`, opacity: 0 }))
+    const layer = root.current.querySelector<SVGElement>('.gs-storm')
+    const pulses = Array.from(root.current.querySelectorAll<SVGPathElement>('.gs-pulse'))
+    if (!layer || pulses.length === 0) return
+    const lengths = pulses.map((p) => p.getTotalLength())
+    pulses.forEach((p, i) => {
+      p.style.strokeDasharray = `${lengths[i] * 0.16} ${lengths[i] * 1.2}`
+      p.style.opacity = '0'
+    })
 
-      const pulse = () => {
-        if (!alive) return
-        const i = Math.floor(Math.random() * pulses.length)
-        gsap.fromTo(pulses[i], { strokeDashoffset: lengths[i] * 0.16, opacity: 1 }, {
-          strokeDashoffset: -lengths[i], duration: busyRef.current ? 0.7 : 1.3, ease: 'power2.in',
-          onComplete: () => {
-            gsap.set(pulses[i], { opacity: 0 })
-            gsap.delayedCall(busyRef.current ? gsap.utils.random(0.4, 1.1) : gsap.utils.random(3, 7), pulse)
-          },
-        })
-      }
-      const flicker = () => {
-        if (!alive) return
-        gsap.timeline({ onComplete: () => { gsap.delayedCall(busyRef.current ? gsap.utils.random(0.8, 2) : gsap.utils.random(5, 11), flicker) } })
-          .to(layer, { opacity: 1, duration: 0.05 })
-          .to(layer, { opacity: 0.45, duration: 0.07 })
-          .to(layer, { opacity: 1, duration: 0.05 })
-          .to(layer, { opacity: 0.7, duration: 0.9, ease: 'power2.out' })
-      }
-      gsap.delayedCall(1.6, pulse)
-      gsap.delayedCall(3, flicker)
-    }, root)
-    return () => { alive = false; ctx.revert() }
+    const timers = new Set<number>()
+    const running = new Set<{ stop: () => void }>()
+    const rand = (min: number, max: number) => min + Math.random() * (max - min)
+    const later = (seconds: number, fn: () => void) => {
+      const id = window.setTimeout(() => { timers.delete(id); if (alive) fn() }, seconds * 1000)
+      timers.add(id)
+    }
+
+    const pulse = () => {
+      // Nothing to show while minimised: look again shortly.
+      if (document.hidden) return later(2, pulse)
+      const i = Math.floor(Math.random() * pulses.length)
+      const p = pulses[i]
+      p.style.opacity = '1'
+      const run = animate(lengths[i] * 0.16, -lengths[i], {
+        duration: busyRef.current ? 0.7 : 1.3,
+        ease: [0.55, 0.085, 0.68, 0.53],
+        onUpdate: (v) => { p.style.strokeDashoffset = String(v) },
+        onComplete: () => {
+          running.delete(run)
+          p.style.opacity = '0'
+          later(busyRef.current ? rand(0.4, 1.1) : rand(3, 7), pulse)
+        },
+      })
+      running.add(run)
+    }
+    const flicker = () => {
+      if (document.hidden) return later(2, flicker)
+      const run = animate(0, 1, {
+        duration: 1.07,
+        ease: 'linear',
+        // Two quick flashes, then a slow settle back to the resting glow.
+        onUpdate: (t) => {
+          const o = t < 0.047 ? 0.7 + (t / 0.047) * 0.3
+            : t < 0.112 ? 1 - ((t - 0.047) / 0.065) * 0.55
+            : t < 0.159 ? 0.45 + ((t - 0.112) / 0.047) * 0.55
+            : 1 - (1 - (1 - (t - 0.159) / 0.841) ** 2) * 0.3
+          layer.style.opacity = String(o)
+        },
+        onComplete: () => {
+          running.delete(run)
+          layer.style.opacity = '0.7'
+          later(busyRef.current ? rand(0.8, 2) : rand(5, 11), flicker)
+        },
+      })
+      running.add(run)
+    }
+    later(1.6, pulse)
+    later(3, flicker)
+    return () => {
+      alive = false
+      timers.forEach((id) => window.clearTimeout(id))
+      running.forEach((a) => a.stop())
+      layer.style.opacity = '0.7'
+      pulses.forEach((p) => { p.style.opacity = '0' })
+    }
   }, [])
 
   return (

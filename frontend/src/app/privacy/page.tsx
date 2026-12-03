@@ -6,7 +6,7 @@ import styles from '../legal.module.css'
 
 export const metadata = pageMetadata({
   title: 'Privacy',
-  description: `${site.name} runs entirely on your PC. It does not upload files, file names or scan results, has no account and no telemetry.`,
+  description: `${site.name} does not upload files, file names or scan results, has no account and no telemetry. It only contacts GitHub to check for and download updates.`,
   path: '/privacy',
 })
 
@@ -21,7 +21,7 @@ export default function PrivacyPage() {
           Last updated: <time dateTime={legalLastUpdated.iso}>{legalLastUpdated.label}</time>
         </p>
         <p className={styles.lede}>
-          {site.name} runs entirely on your PC. What it scans and what it cleans stays there.
+          {site.name} does its work on your PC. What it scans and what it cleans stays there.
         </p>
 
         <section className={styles.section}>
@@ -31,6 +31,16 @@ export default function PrivacyPage() {
             <li>It has no account and no sign-in.</li>
             <li>It has no telemetry.</li>
           </ul>
+          <p>
+            The only time the app contacts another system is for updates. When it opens it asks
+            GitHub whether a newer version exists, and it downloads that version from GitHub when
+            you choose to update. Nothing about your PC or your files is sent. You can turn the
+            automatic check off under Settings, Updates. GitHub may keep standard server logs under{' '}
+            <a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement">
+              its own privacy statement
+            </a>
+            .
+          </p>
         </section>
 
         <section className={styles.section}>

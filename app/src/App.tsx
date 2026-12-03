@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import gsap from 'gsap'
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence, animate, motion, stagger } from 'motion/react'
 import { sfx } from './lib/sound'
 import { useCleaner } from './lib/useCleaner'
 import { useUpdater } from './lib/useUpdater'
@@ -8,6 +7,7 @@ import { AboutView } from './components/AboutView'
 import { Backdrop, Lightning, ResizeGrips, WindowControls } from './components/Chrome'
 import { bridge } from './lib/bridge'
 import { ConfirmDialog } from './components/ConfirmDialog'
+import { OUT_EXPO } from './components/fx'
 import { HomeView } from './components/HomeView'
 import { LogViewer } from './components/LogViewer'
 import { SettingsView } from './components/SettingsView'
@@ -43,14 +43,11 @@ export default function App() {
   // Only a minimised window stops animating. A window that is merely out of
   // focus is still on screen, so it keeps moving: pausing there froze the
   // gauge mid-run and left entrance animations (the main button) stuck
-  // invisible until the window was clicked.
+  // invisible until the window was clicked. The attribute pauses the CSS
+  // loops; scripted animation runs on animation frames, which a hidden
+  // window does not get.
   useEffect(() => {
-    const sync = () => {
-      const asleep = document.hidden
-      document.documentElement.toggleAttribute('data-asleep', asleep)
-      if (asleep) gsap.globalTimeline.pause()
-      else gsap.globalTimeline.resume()
-    }
+    const sync = () => document.documentElement.toggleAttribute('data-asleep', document.hidden)
     sync()
     document.addEventListener('visibilitychange', sync)
     return () => document.removeEventListener('visibilitychange', sync)
@@ -60,13 +57,15 @@ export default function App() {
   const shell = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     if (!shell.current || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const ctx = gsap.context(() => {
-      gsap.timeline({ defaults: { ease: 'power4.out' } })
-        .from('.gs-sidebar', { x: -70, opacity: 0, rotateY: 25, duration: 1.1, transformPerspective: 900 })
-        .from('.gs-pane', { y: 40, opacity: 0, scale: 0.96, duration: 1.1 }, 0.08)
-        .from('.gs-nav', { x: -24, opacity: 0, duration: 0.7, stagger: 0.08 }, 0.35)
-    }, shell)
-    return () => ctx.revert()
+    const el = shell.current
+    const ease = OUT_EXPO
+    const intro = [
+      animate(el.querySelectorAll('.gs-sidebar'), { x: [-70, 0], opacity: [0, 1], scale: [0.94, 1] }, { duration: 1.1, ease }),
+      animate(el.querySelectorAll('.gs-pane'), { y: [40, 0], opacity: [0, 1], scale: [0.96, 1] }, { duration: 1.1, ease, delay: 0.08 }),
+      animate(el.querySelectorAll('.gs-nav'), { x: [-24, 0], opacity: [0, 1] }, { duration: 0.7, ease, delay: stagger(0.08, { startDelay: 0.35 }) }),
+    ]
+    // Finish rather than freeze: a pane must never be left half faded in.
+    return () => intro.forEach((a) => a.complete())
   }, [])
 
   // Sound cues: a spark when work starts, a chime when the scan lands, thunder at the end.

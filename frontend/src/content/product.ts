@@ -32,6 +32,7 @@ export const steps = [
 
 export const faq = [
   { q: 'Is Sweep free?', a: 'Yes. Sweep is a free download for Windows 10 and Windows 11.' },
+  { q: 'Is Sweep open source?', a: 'Yes. Sweep is open source under the MIT License. The source code of the app and its cleanup engine is on GitHub at github.com/mushfiqueyeasir/sweep.' },
   { q: 'Will Sweep delete my personal files?', a: 'No. Your Documents, Pictures, Videos and Music folders are hard-blocked, including when they are redirected to OneDrive or another drive. Sweep only removes temp files, caches, logs and build leftovers, and it asks for confirmation before deleting anything.' },
   { q: 'What does Sweep clean?', a: 'Windows temp files and system caches, the Windows Update download cache, the Recycle Bin, browser caches for Chrome, Edge and Firefox, package-manager caches such as npm, pip and NuGet, AI tool caches, and build folders inside your projects. Docker cleanup is available but off by default.' },
   { q: 'Does it remove browser passwords, bookmarks or history?', a: 'No. Only cache folders are cleared. Bookmarks, saved passwords, cookies, history and extensions are kept.' },

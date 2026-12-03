@@ -40,6 +40,8 @@ export async function buildStructuredData() {
         image: absoluteUrl('/brand/icon-512.png'),
         operatingSystem: 'Windows 10, Windows 11',
         applicationCategory: 'UtilitiesApplication',
+        license: 'https://opensource.org/license/mit',
+        codeRepository: site.repo.url,
         softwareVersion: version,
         downloadUrl: absoluteUrl(site.downloadPath),
         fileSize: downloadSize,

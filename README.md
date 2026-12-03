@@ -2,14 +2,15 @@
 
 <img src="frontend/public/brand/icon-192.png" width="96" height="96" alt="Sweep logo: a gold lightning bolt">
 
-# Sweep: free one-click disk cleanup for Windows 10 and 11
+# Sweep: free, open-source one-click disk cleanup for Windows 10 and 11
 
-**Sweep is a free Windows disk cleaner that finds temp files, caches and developer build leftovers on every drive, shows you exactly what it found, and frees the space in one click.**
+**Sweep is a free and open-source Windows disk cleaner that finds temp files, caches and developer build leftovers on every drive, shows you exactly what it found, and frees the space in one click.**
 
 [![Latest release](https://img.shields.io/github/v/release/mushfiqueyeasir/sweep?label=latest&color=f5a800)](https://github.com/mushfiqueyeasir/sweep/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/mushfiqueyeasir/sweep/total?color=f5a800)](https://github.com/mushfiqueyeasir/sweep/releases)
 [![Platform](https://img.shields.io/badge/Windows-10%20%7C%2011%20(64--bit)-1b1e28)](#system-requirements)
 [![Price](https://img.shields.io/badge/price-free-22c55e)](#is-sweep-free)
+[![License: MIT](https://img.shields.io/badge/license-MIT-1b1e28)](LICENSE)
 [![GitHub stars](https://img.shields.io/github/stars/mushfiqueyeasir/sweep?style=flat&color=f5a800)](https://github.com/mushfiqueyeasir/sweep/stargazers)
 
 ### [⬇ Download Sweep for Windows](https://github.com/mushfiqueyeasir/sweep/releases/latest/download/Sweep-Setup.exe)
@@ -24,7 +25,7 @@
 
 Sweep is a desktop app for Windows 10 and Windows 11 that reclaims disk space. It scans when it opens, never deletes anything during a scan, and cleans only after you press **Clean Now** and confirm. It is built for everyday PCs and especially for developers, whose machines fill up with package caches, AI tool caches and build folders.
 
-- **Free.** No account, no ads, no telemetry. Nothing leaves your PC.
+- **Free and open source.** MIT licensed. No account, no ads, no telemetry. Nothing about your files leaves your PC.
 - **Safe by design.** System folders and your Documents, Pictures, Videos and Music are hard-blocked.
 - **Every drive, every user profile.** Not just `C:`.
 - **Updates itself.** Sweep checks GitHub for a new version and installs it from Settings.
@@ -94,6 +95,10 @@ Versions before 1.0.11 have no updater: install the latest version once from the
 
 Yes. Sweep is a free download for Windows 10 and Windows 11, with no account, ads or telemetry.
 
+### Is Sweep open source?
+
+Yes. Sweep is open source under the MIT License, and the full source code of the app and its cleanup engine is in this repository.
+
 ### Is Sweep safe? Will it delete my personal files?
 
 No personal files are deleted. Your Documents, Pictures, Videos and Music folders are hard-blocked. Sweep only removes temp files, caches, logs and build leftovers, and it asks for confirmation before deleting anything.
@@ -154,10 +159,24 @@ cd frontend && npm install && npm run dev  # website on http://localhost:3000
 
 [The release workflow](.github/workflows/release.yml) builds the installer and the portable build on a Windows runner and publishes them as the latest release, then removes the older releases so only the newest is listed. The website's download button, the links in this README and the in-app updater all read the latest release, so nothing else needs to be changed.
 
-## Feedback
+## Contributing and feedback
 
-Found a bug or want something cleaned that Sweep misses? [Open an issue](https://github.com/mushfiqueyeasir/sweep/issues/new). If Sweep gave you space back, a ⭐ on this repository helps other people find it.
+Found a bug or want something cleaned that Sweep misses? [Open an issue](https://github.com/mushfiqueyeasir/sweep/issues/new). Pull requests are welcome: every change from outside the team is reviewed by a maintainer before it is merged. If Sweep gave you space back, a ⭐ on this repository helps other people find it.
+
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+Status: the application is in progress. Releases are not signed yet, which is why Windows SmartScreen still shows an "unknown publisher" prompt.
+
+- **What is signed:** only the installer and portable build of Sweep, built from the source in this repository by [the release workflow](.github/workflows/release.yml) on GitHub Actions. No third-party binaries are signed.
+- **Committers and reviewers:** [@mushfiqueyeasir](https://github.com/mushfiqueyeasir). Changes from anyone else arrive as pull requests and are reviewed before merging.
+- **Approvers:** [@mushfiqueyeasir](https://github.com/mushfiqueyeasir). Every release is approved by hand before it is signed.
+
+## Privacy
+
+Sweep has no account, no telemetry and no analytics, and it never uploads your files, file names or scan results. The only time it contacts another system is to look for a new version on GitHub when it opens (this can be switched off in **Settings → Updates**) and to download an update when you ask for one. Full policy: [sweep.reverbsolution.com/privacy](https://sweep.reverbsolution.com/privacy).
 
 ## License
 
-Copyright © Reverb Solution. All rights reserved. Sweep is free to download and use. The source code is published for transparency and is proprietary: it is not licensed for copying, modification or redistribution. See [LICENSE](LICENSE).
+Sweep is open source under the [MIT License](LICENSE). Copyright © Reverb Solution. The Sweep name and logo are marks of Reverb Solution and are not covered by the code license.

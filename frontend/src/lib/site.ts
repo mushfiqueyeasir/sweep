@@ -25,6 +25,7 @@ export const site = {
   platform: 'Windows 10 and 11 (64-bit)',
   downloadSize: '100 MB',
   price: 'Free',
+  license: 'MIT License',
   /** Internal route that redirects to the installer. Link to this everywhere. */
   downloadPath: '/download',
   /** Source code and releases. Every download comes from the latest release here. */
@@ -36,7 +37,7 @@ export const site = {
   company: {
     name: 'Reverb Solution',
     url: 'https://www.reverbsolution.com',
-    legal: 'Reverb Solution. All rights reserved.',
+    legal: 'Reverb Solution. Open source under the MIT License.',
   },
   /** Brand colours, mirrored from the desktop app. */
   theme: { gold: '#ffc61a', goldDeep: '#f5a800', ink: '#1b1e28', paper: '#eef0f5' },
@@ -50,6 +51,7 @@ export const keywords = [
   'Sweep',
   'disk cleanup for Windows',
   'free disk cleaner',
+  'open source disk cleaner',
   'Windows 11 disk cleanup',
   'Windows 10 disk cleanup',
   'free up disk space',
@@ -63,7 +65,7 @@ export const keywords = [
 ] as const
 
 /** Fixed "Last updated" date shown on the legal pages. */
-export const legalLastUpdated = { iso: '2026-11-11', label: '11 November 2026' } as const
+export const legalLastUpdated = { iso: '2026-12-03', label: '3 December 2026' } as const
 
 export const copyright = (year = new Date().getFullYear()) => `© ${year} ${site.company.legal}`
 

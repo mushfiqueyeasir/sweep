@@ -1,8 +1,8 @@
 import { useLayoutEffect, useRef } from 'react'
-import gsap from 'gsap'
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence, animate, motion } from 'motion/react'
 import { Check } from 'lucide-react'
 import type { Stage } from '../lib/useCleaner'
+import { bounce } from './fx'
 import { AnimatedBytes, Bolt, EASE } from './ui'
 
 const SIZE = 340
@@ -33,8 +33,8 @@ export function Ring({ stage, progress, bytes }: { stage: Stage; progress: numbe
   // A little jolt every time the gauge changes state (one-shot).
   useLayoutEffect(() => {
     if (!root.current) return
-    const tween = gsap.fromTo(root.current, { scale: 0.94 }, { scale: 1, duration: 1.1, ease: 'elastic.out(1, 0.45)' })
-    return () => { tween.kill() }
+    const jolt = animate(root.current, { scale: [0.94, 1] }, bounce(1.1, 0.6))
+    return () => { jolt.stop() }
   }, [stage])
 
   return (

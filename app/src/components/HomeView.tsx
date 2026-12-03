@@ -5,7 +5,7 @@ import { CATEGORIES, categoryOf } from '../lib/categories'
 import { formatBytes, formatDuration } from '../lib/format'
 import { sfx } from '../lib/sound'
 import type { Cleaner, Stage } from '../lib/useCleaner'
-import { BoltButton, Headline, type Word } from './gsapfx'
+import { BoltButton, Headline, type Word } from './fx'
 import { Ring } from './Ring'
 import { Button, EASE, Toggle, cn } from './ui'
 
