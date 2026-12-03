@@ -21,7 +21,7 @@ export const site = {
    * Fallbacks only. The live values come from the latest GitHub release (see
    * lib/release.ts); these show if GitHub cannot be reached.
    */
-  version: '1.0.11',
+  version: '1.0.12',
   platform: 'Windows 10 and 11 (64-bit)',
   downloadSize: '100 MB',
   price: 'Free',
