@@ -63,9 +63,12 @@ jobs:
           fi
           gh release upload "$GITHUB_REF_NAME" release/*.exe release/*.blockmap release/latest.yml --clobber
           gh release edit "$GITHUB_REF_NAME" --draft=false --latest
+      # Tag builds are already on the GitHub Release above; keep this copy only briefly
+      # (artifacts count against the account's 0.5 GB Actions storage).
       - uses: actions/upload-artifact@v4
         with:
           name: sweep-windows
           path: |
             app/release/*.exe
             app/release/latest.yml
+          retention-days: 3
