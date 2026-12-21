@@ -167,7 +167,7 @@ Found a bug or want something cleaned that Sweep misses? [Open an issue](https:/
 
 Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
 
-Status: the application is in progress. Releases are not signed yet, which is why Windows SmartScreen still shows an "unknown publisher" prompt.
+Status: releases are not signed yet, which is why Windows SmartScreen still shows an "unknown publisher" prompt. Sweep has not been accepted for SignPath Foundation signing so far; this policy describes how releases will be signed once it is.
 
 - **What is signed:** only the installer and portable build of Sweep, built from the source in this repository by [the release workflow](.github/workflows/release.yml) on GitHub Actions. No third-party binaries are signed.
 - **Committers and reviewers:** [@mushfiqueyeasir](https://github.com/mushfiqueyeasir). Changes from anyone else arrive as pull requests and are reviewed before merging.
