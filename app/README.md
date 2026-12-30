@@ -295,10 +295,10 @@ This often frees several GB but **cannot be undone**.
 - **`-IncludeDownloads`**: Chrome's `OptGuideOnDeviceModel` (about 4 GB, comes
   back if Chrome's built-in AI stays on), `%LOCALAPPDATA%\ms-playwright`,
   `~\.cache\puppeteer`, `~\.cache\hyperframes` and `~\.cache\huggingface`
-  (or `HF_HOME`; the saved token is kept).
+  (or the `hub` and `xet` folders in `HF_HOME`; the saved token is kept).
 - **`-ComponentCleanup`**: Windows removes superseded update components from
-  `WinSxS` itself. A scan runs `/AnalyzeComponentStore` to report what is
-  reclaimable (a minute or two); the clean can take over ten minutes.
+  `WinSxS` itself. A scan does not measure it (asking Windows takes minutes);
+  the clean reports what it freed and can take over ten minutes.
 - **`-DisableHibernation`**: deletes `hiberfil.sys` by turning hibernation
   off. Hibernate and Fast Startup stop working; sleep still works.
 
@@ -330,8 +330,10 @@ By default it scans:
 `.vite`, `.nuxt`, `.svelte-kit`, `.angular`, `out`, `.output`
 
 A matching folder is **kept** when git tracks any file inside it (for
-example a `build/` folder holding committed installer icons). This check
-needs `git` on the PATH.
+example a `build/` folder holding committed installer icons), when it holds
+files that are neither committed nor ignored, when it is a repository of its
+own, and when git cannot answer. Installed Python packages, app data, editor
+extensions and game libraries are never searched.
 
 `node_modules` is **only** removed when you pass `-IncludeNodeModules`,
 and you are asked to confirm before the deletion runs.

@@ -36,6 +36,8 @@ interface State {
   /** Per-category totals from the last scan (kept while cleaning). */
   scanTotals: Partial<Record<PhaseKey, number>>
   status: Record<PhaseKey, PhaseStatus>
+  /** When the current (or last) run began, ms since epoch. */
+  startedAt: number
   /** How far the phase that is running now has got, 0..1. */
   phaseFrac: number
   currentLine: string
@@ -53,7 +55,7 @@ interface State {
 
 type Action =
   | { type: 'events'; events: RunEvent[] }
-  | { type: 'runStart'; dryRun: boolean }
+  | { type: 'runStart'; dryRun: boolean; at: number }
   | { type: 'runFailed'; error: string }
   | { type: 'toggle'; key: PhaseKey }
   | { type: 'option'; patch: Partial<Options> }
@@ -102,6 +104,7 @@ function init(): State {
     sections: {},
     scanTotals: {},
     status: blankStatus(),
+    startedAt: 0,
     phaseFrac: 0,
     currentLine: '',
     logs: [],
@@ -189,11 +192,14 @@ function runProgress(s: State, live: Partial<Record<PhaseKey, number>>): number 
   let done = 0
   for (const k of phases) {
     const size = known > 0 ? s.scanTotals[k] ?? 0 : 0
-    const weight = size + floor
+    // The component store has no scanned size, and Windows reports its progress
+    // as the second half of the phase: leave room for it.
+    const store = k === 'update' && cleaning && s.options.componentCleanup
+    const weight = (store ? Math.max(size, known * 0.25) : size) + floor
     let frac = s.status[k] === 'done' ? 1 : 0
     if (s.status[k] === 'running') {
       frac = s.phaseFrac
-      if (size > 0) frac = Math.max(frac, Math.min(0.98, (live[k] ?? 0) / size))
+      if (size > 0) frac = Math.max(frac, Math.min(store ? 0.5 : 0.98, (live[k] ?? 0) / size))
     }
     sum += weight
     done += weight * frac
@@ -214,6 +220,7 @@ function reducer(s: State, a: Action): State {
         sections: {},
         scanTotals: a.dryRun ? {} : s.scanTotals,
         status,
+        startedAt: a.at,
         phaseFrac: 0,
         currentLine: 'Starting…',
         logs: [],
@@ -272,7 +279,11 @@ export function useCleaner() {
       dispatch({ type: 'events', events })
     }
     const id = window.setInterval(flush, 90)
-    const off = bridge.onEvent((e) => { queue.current.push(e) })
+    const off = bridge.onEvent((e) => {
+      queue.current.push(e)
+      // A stopped clean has freed space too: the drive figures are out of date.
+      if (e.t === 'exit' && (e.cancelled || e.code)) refreshInfo()
+    })
     refreshInfo()
     return () => { window.clearInterval(id); off() }
   }, [refreshInfo])
@@ -297,7 +308,7 @@ export function useCleaner() {
   }, [state.stage, state.result, state.history, refreshInfo])
 
   const run = useCallback(async (dryRun: boolean) => {
-    dispatch({ type: 'runStart', dryRun })
+    dispatch({ type: 'runStart', dryRun, at: Date.now() })
     const res = await bridge.start({
       dryRun,
       verbose: state.options.verbose,
@@ -308,7 +319,7 @@ export function useCleaner() {
       disableHibernation: state.options.disableHibernation,
       skip: PHASE_KEYS.filter((k) => !state.enabled[k]),
       scanPaths: state.options.scanPaths,
-    })
+    }).catch((e: unknown): { ok: boolean; error?: string } => ({ ok: false, error: e instanceof Error ? e.message : String(e) }))
     if (!res.ok) dispatch({ type: 'runFailed', error: res.error ?? 'Could not start the cleanup.' })
   }, [state.enabled, state.options])
 
@@ -319,9 +330,11 @@ export function useCleaner() {
     const skipped = Object.values(state.sections).reduce((a, s) => a + s.errors, 0)
     const enabledCount = PHASE_KEYS.filter((k) => state.enabled[k]).length
     const busy = state.stage === 'scanning' || state.stage === 'cleaning'
+    // Work the scan cannot put a size on, so "0 B found" does not mean nothing to do.
+    const unsized = state.options.componentCleanup && state.enabled.update && !!state.info?.isAdmin
     const running = PHASE_KEYS.find((k) => state.status[k] === 'running') ?? null
     const runProgressValue = busy ? runProgress(state, live) : 0
-    return { live, liveTotal, reclaimable, skipped, enabledCount, busy, running, runProgress: runProgressValue }
+    return { live, liveTotal, reclaimable, unsized, skipped, enabledCount, busy, running, runProgress: runProgressValue }
   }, [state])
 
   return {

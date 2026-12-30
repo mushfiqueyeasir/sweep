@@ -89,10 +89,16 @@ function send(evt) {
 }
 
 function killChild() {
-  if (!child || child.pid == null) return
+  const c = child
+  if (!c || c.pid == null) return
+  // By full path: a PC whose PATH lost System32 must still be able to stop a run.
+  const direct = () => { try { c.kill() } catch { /* already gone */ } }
   try {
-    spawn('taskkill', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true })
-  } catch { /* already gone */ }
+    spawn(
+      path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'taskkill.exe'),
+      ['/PID', String(c.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' },
+    ).on('error', direct)
+  } catch { direct() }
 }
 
 // ---------------------------------------------------------------- IPC: window
@@ -267,18 +273,26 @@ ipcMain.handle('run:start', async (_e, opts) => {
   if (o.disableHibernation) args.push('-DisableHibernation')
 
   const skip = (Array.isArray(o.skip) ? o.skip : []).filter((k) => PHASE_KEYS.includes(k))
-  if (skip.length) args.push('-Skip', skip.join(','))
-
-  const scanPaths = (Array.isArray(o.scanPaths) ? o.scanPaths : [])
-    .filter((p) => typeof p === 'string' && p && !p.includes(',') && fs.existsSync(p))
+  const wanted = Array.isArray(o.scanPaths) ? o.scanPaths : []
+  const scanPaths = wanted.filter((p) => typeof p === 'string' && p && !p.includes(',') && fs.existsSync(p))
   if (scanPaths.length) args.push('-ScanPaths', scanPaths.join(','))
+  // "Only these folders", but none is there right now (an unplugged drive):
+  // search nothing. Without -ScanPaths the script would use its default folders.
+  else if (wanted.length && !skip.includes('projects')) skip.push('projects')
+  if (skip.length) args.push('-Skip', skip.join(','))
 
   // The portable build unpacks into %TEMP% - never let the cleanup eat the app.
   args.push('-ProtectPaths', path.dirname(process.execPath))
 
   cancelled = false
   childIsLive = !o.dryRun
-  child = spawn(POWERSHELL, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
+  try {
+    child = spawn(POWERSHELL, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
+  } catch (err) {
+    // Blocked by policy or antivirus: Node throws here instead of emitting 'error'.
+    child = null
+    return { ok: false, error: `Windows PowerShell could not be started: ${String(err && err.message)}` }
+  }
 
   let buf = ''
   child.stdout.setEncoding('utf8')

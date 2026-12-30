@@ -42,7 +42,7 @@ export function SettingsView({ cleaner, updater }: { cleaner: Cleaner; updater: 
             desc="Chrome's on-device AI model, the Hugging Face cache and Playwright or Puppeteer browsers. They download again when something needs them."
             checked={o.includeDownloads} disabled={busy} onChange={() => setOption({ includeDownloads: !o.includeDownloads })} />
           <Row icon={PackageMinus} title="Clean up old Windows update files"
-            desc="Runs Windows' own component cleanup. Installed updates can no longer be uninstalled. Adds a minute or two to the scan and can take over ten minutes to clean."
+            desc="Runs Windows' own component cleanup. Installed updates can no longer be uninstalled. Its size is only known after cleaning, which can take over ten minutes."
             checked={o.componentCleanup} disabled={busy} onChange={() => setOption({ componentCleanup: !o.componentCleanup })} />
           <Row icon={Moon} title="Turn off hibernation"
             desc="Deletes the hibernation file, usually several GB. Hibernate and Fast Startup stop working; sleep still works. Stays off until you run powercfg /hibernate on."

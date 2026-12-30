@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { ArrowRight, Check, Info, RotateCw, ScanSearch, Square, TriangleAlert, X, Zap } from 'lucide-react'
 import { CATEGORIES, categoryOf } from '../lib/categories'
@@ -43,7 +43,7 @@ function useFit() {
 }
 
 export function HomeView({ cleaner, onAskClean, onOpenLog }: { cleaner: Cleaner; onAskClean: () => void; onOpenLog: (path: string) => void }) {
-  const { state, busy, running, reclaimable, liveTotal, skipped, enabledCount, runProgress } = cleaner
+  const { state, busy, running, reclaimable, unsized, liveTotal, skipped, enabledCount, runProgress } = cleaner
   const { stage, result, notice, info } = state
   const [details, setDetails] = useState(false)
   const [fitRef, fit] = useFit()
@@ -58,17 +58,18 @@ export function HomeView({ cleaner, onAskClean, onOpenLog }: { cleaner: Cleaner;
     stage === 'idle' ? 0
     : stage === 'scanned' ? 0.4
     : stage === 'done' ? 1
-    : Math.max(0.04, runProgress)
+    : 0.04 + 0.96 * runProgress
 
+  const checked = Object.values(state.sections).reduce((a, s) => a + s.items, 0)
   const where = running ? categoryOf(running).title.toLowerCase() : 'your PC'
-  const empty = stage === 'scanned' && reclaimable <= 0
+  const empty = stage === 'scanned' && reclaimable <= 0 && !unsized
 
   const copy: Record<Stage, { title: Word[]; body: string }> = {
     idle: { title: [['Free'], ['up'], ['space,'], 'br', ['boost', true], ['performance']], body: 'Clean junk files, caches and more.' },
     scanning: { title: [['Looking'], ['for'], 'br', ['junk', true], ['files']], body: `Checking ${where}. Nothing is deleted yet.` },
     scanned: empty
       ? { title: [['Already'], 'br', ['spotless', true]], body: 'Nothing worth cleaning right now.' }
-      : { title: [['Free'], ['up'], ['space,'], 'br', ['boost', true], ['performance']], body: 'Clean junk files, caches and more.' },
+      : { title: [['Free'], ['up'], ['space,'], 'br', ['boost', true], ['performance']], body: reclaimable > 0 ? 'Clean junk files, caches and more.' : 'Old Windows update files can be cleaned. Their size is only known afterwards.' },
     cleaning: { title: [['Clearing'], ['out'], 'br', ['the'], ['clutter', true]], body: `Cleaning ${where}. Files in use are skipped.` },
     done: {
       title: [['All'], ['clean,'], 'br', ['lightning', true], ['fast']],
@@ -135,7 +136,12 @@ export function HomeView({ cleaner, onAskClean, onOpenLog }: { cleaner: Cleaner;
           {stage === 'scanned' && !empty && <LinkButton onClick={cleaner.scan}>Rescan</LinkButton>}
           {stage === 'done' && result?.logPath && <LinkButton onClick={() => onOpenLog(result.logPath)}>View log</LinkButton>}
           {stage === 'idle' && enabledCount === 0 && <span className="text-amber">Turn on at least one category in Settings.</span>}
-          {busy && <span className="truncate font-mono text-xs text-dim">{state.currentLine}</span>}
+          {busy && (
+            <div className={cn('flex min-w-0 max-w-full flex-col gap-1', !fit.row && 'items-center')}>
+              <Activity files={checked} since={state.startedAt} />
+              {fit.row && <span className="max-w-full truncate font-mono text-xs text-dim">{state.currentLine}</span>}
+            </div>
+          )}
         </div>
 
         <AnimatePresence>
@@ -163,6 +169,21 @@ export function HomeView({ cleaner, onAskClean, onOpenLog }: { cleaner: Cleaner;
   )
 }
 
+/** Files seen and time spent: proof of life while one big folder is worked through. */
+function Activity({ files, since }: { files: number; since: number }) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(id)
+  }, [])
+  const seconds = Math.max(0, Math.floor((now - since) / 1000))
+  return (
+    <span className="text-xs font-medium tabular-nums text-soft">
+      {files.toLocaleString()} {files === 1 ? 'file' : 'files'} · {formatDuration(seconds)}
+    </span>
+  )
+}
+
 function LinkButton({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
   return (
     <button
@@ -177,7 +198,7 @@ function LinkButton({ onClick, children }: { onClick: () => void; children: Reac
 /* -------------------------------------------------- details side sheet */
 
 function Details({ cleaner, onClose, onAskClean }: { cleaner: Cleaner; onClose: () => void; onAskClean: () => void }) {
-  const { state, reclaimable } = cleaner
+  const { state, reclaimable, unsized } = cleaner
   const done = state.stage === 'done'
   const amount = (key: (typeof CATEGORIES)[number]['key']) => (done ? cleaner.live[key] : state.scanTotals[key])
   const max = Math.max(1, ...CATEGORIES.map((c) => amount(c.key) ?? 0))
@@ -246,7 +267,7 @@ function Details({ cleaner, onClose, onAskClean }: { cleaner: Cleaner; onClose: 
               <div className="text-xs text-soft">Selected</div>
               <div className="text-lg font-semibold tabular-nums">{formatBytes(reclaimable)}</div>
             </div>
-            <Button variant="primary" onClick={onAskClean} disabled={reclaimable <= 0 || state.stage !== 'scanned'} className="h-11 px-6">
+            <Button variant="primary" onClick={onAskClean} disabled={(reclaimable <= 0 && !unsized) || state.stage !== 'scanned'} className="h-11 px-6">
               <Zap size={16} fill="currentColor" strokeWidth={0} aria-hidden="true" /> Clean Now
             </Button>
           </footer>

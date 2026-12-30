@@ -172,8 +172,10 @@ function Get-FixedDrives {
     $roots = @()
     # Fast path: ask .NET directly (no WMI round-trip).
     try {
+        # Google Drive can mount the cloud as a "fixed" disk: never treat it as local.
         $roots = @([System.IO.DriveInfo]::GetDrives() |
-                   Where-Object { $_.DriveType -eq [System.IO.DriveType]::Fixed -and $_.IsReady } |
+                   Where-Object { $_.DriveType -eq [System.IO.DriveType]::Fixed -and $_.IsReady -and
+                                  $_.VolumeLabel -notlike '*Google Drive*' } |
                    ForEach-Object { $_.RootDirectory.FullName })
     } catch { $roots = @() }
     if (-not $roots) {
@@ -410,6 +412,7 @@ function Test-IsProtectedPath {
 # the plain PowerShell walker further down.
 $Script:EngineSource = @'
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
@@ -499,6 +502,21 @@ namespace Sweep
             return true;
         }
 
+        // Opening a file is by far the slowest thing a scan can do: antivirus looks
+        // at every open. Files under this size hold next to none of the space, so
+        // they are only opened one by one in folders where we lack the right to
+        // delete children (there, being removable cannot be taken for granted).
+        const long PROBE_MIN = 64 * 1024;
+
+        // May we delete whatever is in this folder? One cheap open per folder.
+        static bool CanDeleteChildren(string dir)
+        {
+            IntPtr h = CreateFileW(Long(dir), 0x40, 7, IntPtr.Zero, 3, 0x02200000, IntPtr.Zero);
+            if (h == INVALID) return false;
+            CloseHandle(h);
+            return true;
+        }
+
         /// <summary>Expands 8.3 short names (C:\Users\ADMINI~1 -> C:\Users\Administrator).</summary>
         public static string LongName(string path)
         {
@@ -537,7 +555,32 @@ namespace Sweep
             sinkHead = "@@{\"t\":\"stat\",\"live\":true,\"phase\":\"" + Json(phase) + "\",\"section\":\"" + Json(section) + "\",";
         }
 
-        public static void ClearSink() { sinkHead = null; }
+        public static void ClearSink() { sinkHead = null; progHead = null; }
+
+        // Position inside the running Measure / FindArtifacts call. Every top-level path owns an
+        // equal share, split again among its direct subfolders, so the bar keeps
+        // moving while one big folder is measured.
+        const long WHOLE = 1000000000;
+        static string progHead;         // null = do not report
+        static double progBase, progSpan;
+        static long progDone;
+
+        /// <summary>Report the next Measure / FindArtifacts call as the given slice (0..1) of the phase.</summary>
+        public static void SetProgress(string phase, double from, double span)
+        {
+            progBase = from; progSpan = span; progDone = 0;
+            progHead = "@@{\"t\":\"progress\",\"phase\":\"" + Json(phase) + "\",\"frac\":";
+        }
+
+        static void WriteProgress()
+        {
+            string head = progHead;
+            if (head == null) return;
+            double f = Math.Min(1.0, progBase + progSpan * Interlocked.Read(ref progDone) / WHOLE);
+            Console.Out.WriteLine(head + f.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture) + "}");
+        }
+
+        static void Advance(long share) { if (share > 0) Interlocked.Add(ref progDone, share); }
 
         static bool Due(int everyMs)
         {
@@ -556,6 +599,7 @@ namespace Sweep
             {
                 Console.Out.WriteLine(head + "\"bytes\":" + (baseBytes + Interlocked.Read(ref t.Bytes))
                     + ",\"items\":" + (baseItems + Interlocked.Read(ref t.Files)) + ",\"errors\":" + errors + "}");
+                WriteProgress();
             }
             catch { }
         }
@@ -571,44 +615,61 @@ namespace Sweep
         /// <summary>
         /// Total size of the given files / folders. With probe=true, files that
         /// are in use are left out (and counted in Errors), so the figure is
-        /// what a clean can really free.
+        /// what a clean can really free. Small files are taken to be free when
+        /// their folder lets us delete from it: see PROBE_MIN.
         /// </summary>
         public static Tally Measure(string[] paths, bool probe)
         {
             Tally t = new Tally();
-            if (paths == null) return t;
+            if (paths == null || paths.Length == 0) return t;
+            long share = WHOLE / paths.Length;
+            ConcurrentDictionary<string, bool> trusted = new ConcurrentDictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
             Each(new List<string>(paths), 0, delegate(string p)
             {
                 FIND_DATA d;
-                if (!Stat(p, out d)) return;
+                if (!Stat(p, out d)) { Advance(share); return; }
                 if ((d.Attributes & DIR) != 0)
                 {
-                    if ((d.Attributes & REPARSE) == 0) MeasureDir(p, probe, t, 1);
+                    if ((d.Attributes & REPARSE) == 0) MeasureDir(p, probe, t, 1, share);
+                    else Advance(share);
                 }
-                else CountFile(p, Size(ref d), probe, t);
+                else
+                {
+                    long len = Size(ref d);
+                    bool open = probe && len > 0;
+                    if (open && len < PROBE_MIN)
+                    {
+                        int cut = p.LastIndexOf('\\');
+                        open = cut <= 0 || !trusted.GetOrAdd(p.Substring(0, cut), CanDeleteChildren);
+                    }
+                    if (open && !CanDelete(p)) t.Fail(p);
+                    else { Interlocked.Add(ref t.Bytes, len); Interlocked.Increment(ref t.Files); }
+                    Advance(share);
+                }
                 Tick(t);
             });
             return t;
         }
 
-        static void CountFile(string path, long len, bool probe, Tally t)
-        {
-            if (len > 0 && probe && !CanDelete(path)) { t.Fail(path); return; }
-            Interlocked.Add(ref t.Bytes, len);
-            Interlocked.Increment(ref t.Files);
-        }
-
-        static void MeasureDir(string dir, bool probe, Tally t, int depth)
+        static void MeasureDir(string dir, bool probe, Tally t, int depth, long share)
         {
             List<string> subs = null;
             long bytes = 0, files = 0;
+            int seen = 0;
+            int trusted = -1;                               // -1 = not asked yet
             FIND_DATA d;
             IntPtr h = FindFirstFileExW(Long(dir) + @"\*", 1, out d, 0, IntPtr.Zero, 2);
-            if (h == INVALID) return;                       // access denied / vanished
+            if (h == INVALID) { Advance(share); return; }   // access denied / vanished
             try
             {
                 do
                 {
+                    // Keep the totals moving inside one huge flat folder too.
+                    if ((++seen & 1023) == 0)
+                    {
+                        if (files > 0) { Interlocked.Add(ref t.Bytes, bytes); Interlocked.Add(ref t.Files, files); bytes = 0; files = 0; }
+                        Tick(t);
+                    }
                     if ((d.Attributes & DIR) != 0)
                     {
                         if (d.Name == "." || d.Name == ".." || (d.Attributes & REPARSE) != 0) continue;
@@ -620,8 +681,12 @@ namespace Sweep
                         long len = Size(ref d);
                         if (len > 0 && probe)
                         {
-                            string f = dir + "\\" + d.Name;
-                            if (!CanDelete(f)) { t.Fail(f); continue; }
+                            if (len < PROBE_MIN && trusted < 0) trusted = CanDeleteChildren(dir) ? 1 : 0;
+                            if (len >= PROBE_MIN || trusted == 0)
+                            {
+                                string f = dir + "\\" + d.Name;
+                                if (!CanDelete(f)) { t.Fail(f); continue; }
+                            }
                         }
                         bytes += len; files++;
                     }
@@ -630,8 +695,11 @@ namespace Sweep
             finally { FindClose(h); }
 
             if (files > 0) { Interlocked.Add(ref t.Bytes, bytes); Interlocked.Add(ref t.Files, files); }
+            // Only the first level splits its share; deeper folders report through it.
+            long part = depth == 1 && subs != null ? share / subs.Count : 0;
             Tick(t);
-            Each(subs, depth, delegate(string s) { MeasureDir(s, probe, t, depth + 1); });
+            Each(subs, depth, delegate(string s) { MeasureDir(s, probe, t, depth + 1, part); });
+            if (part == 0) Advance(share);
         }
 
         // ------------------------------------------------------------- delete
@@ -674,7 +742,7 @@ namespace Sweep
         {
             List<string> subs = null;
             List<uint> subAttrs = null;
-            int failed = 0;
+            int failed = 0, seen = 0;
             FIND_DATA d;
             IntPtr h = FindFirstFileExW(Long(dir) + @"\*", 1, out d, 0, IntPtr.Zero, 2);
             if (h == INVALID)
@@ -700,7 +768,11 @@ namespace Sweep
                         if (subs == null) { subs = new List<string>(); subAttrs = new List<uint>(); }
                         subs.Add(sub); subAttrs.Add(d.Attributes);
                     }
-                    else if (!DeleteFileAt(dir + "\\" + d.Name, d.Attributes, Size(ref d), t)) failed = 1;
+                    else
+                    {
+                        if (!DeleteFileAt(dir + "\\" + d.Name, d.Attributes, Size(ref d), t)) failed = 1;
+                        if ((++seen & 255) == 0) Tick(t);
+                    }
                 } while (FindNextFileW(h, out d));
             }
             finally { FindClose(h); }
@@ -752,13 +824,13 @@ namespace Sweep
                 return false;
             }
 
-            public void Walk(string dir, int depth)
+            public void Walk(string dir, int depth, long share)
             {
                 List<string> subs = null;
                 FIND_DATA d;
                 // searchOp 1 = directories only (a hint; files are filtered below anyway)
                 IntPtr h = FindFirstFileExW(Long(dir) + @"\*", 1, out d, 1, IntPtr.Zero, 2);
-                if (h == INVALID) return;
+                if (h == INVALID) { Advance(share); return; }
                 try
                 {
                     do
@@ -784,10 +856,12 @@ namespace Sweep
                 long n = Interlocked.Increment(ref Dirs);
                 if (Announce && Due(150))
                 {
-                    try { Console.Out.WriteLine("@@{\"t\":\"note\",\"msg\":\"" + Json("Indexing " + Root + "  (" + n.ToString("N0") + " folders)") + "\"}"); }
+                    try { Console.Out.WriteLine("@@{\"t\":\"note\",\"msg\":\"" + Json("Indexing " + Root + "  (" + n.ToString("N0") + " folders)") + "\"}"); WriteProgress(); }
                     catch { }
                 }
-                Each(subs, depth, delegate(string s) { Walk(s, depth + 1); });
+                long part = depth <= 1 && subs != null ? share / subs.Count : 0;
+                Each(subs, depth, delegate(string s) { Walk(s, depth + 1, part); });
+                if (part == 0) Advance(share);
             }
         }
 
@@ -809,7 +883,7 @@ namespace Sweep
             f.Personal = personalRoots ?? new string[0];
             f.NodeModules = nodeModules;
             f.Root = root;
-            f.Walk(root.TrimEnd('\\'), 0);
+            f.Walk(root.TrimEnd('\\'), 0, WHOLE);
             f.Found.Sort(StringComparer.OrdinalIgnoreCase);
             return f.Found.ToArray();
         }
@@ -818,6 +892,7 @@ namespace Sweep
 '@
 
 $Script:HasEngine = $false
+Send-AppEvent @{ t = 'note'; msg = 'Preparing the scanner' }
 try {
     $engineClock = [System.Diagnostics.Stopwatch]::StartNew()
     Add-Type -TypeDefinition $Script:EngineSource -Language CSharp -ErrorAction Stop
@@ -882,10 +957,18 @@ function Get-DeletableSizeLegacy {
     $stack.Push((New-Object System.IO.DirectoryInfo($Path)))
     while ($stack.Count -gt 0) {
         $dir = $stack.Pop()
+        $smallFree = $null
         try {
             foreach ($entry in $dir.EnumerateFileSystemInfos()) {
                 if ($entry -is [System.IO.FileInfo]) {
-                    if ($entry.Length -gt 0 -and (Test-FileFree $entry.FullName)) { $total += $entry.Length }
+                    $len = $entry.Length
+                    if ($len -le 0) { continue }
+                    # As in the engine: small files are not opened one by one. The
+                    # first one shows whether we may delete in this folder at all.
+                    if ($len -lt 64KB -and $smallFree) { $total += $len; continue }
+                    $free = Test-FileFree $entry.FullName
+                    if ($free) { $total += $len }
+                    if ($len -lt 64KB -and $null -eq $smallFree) { $smallFree = $free }
                 }
                 elseif (($entry.Attributes -band $reparse) -eq 0) { $stack.Push($entry) }
             }
@@ -943,12 +1026,14 @@ function Invoke-Sweep {
     $measure = [bool]($DryRun -or $MeasureOnly)
 
     if ($Script:HasEngine) {
-        if ($AppMode) {
+        # Measuring inside a clean is not cleaning yet: do not stream it as freed.
+        if ($AppMode -and ($DryRun -or -not $MeasureOnly)) {
             $row = if ($Script:Report.Contains($Section)) { $Script:Report[$Section] } else { $null }
             $b = if ($row) { [int64]$row.Bytes } else { [int64]0 }
             $i = if ($row) { [int64]$row.Items } else { [int64]0 }
             $e = if ($row) { [int64]$row.Errors } else { [int64]0 }
             [Sweep.Engine]::SetSink([string]$Script:CurrentPhase, $Section, $b, $i, $e, (-not $measure))
+            if ($DryRun) { [Sweep.Engine]::SetProgress([string]$Script:CurrentPhase, $Script:JobFrom, $Script:JobSpan) }
         }
         try {
             $t = if ($measure) { [Sweep.Engine]::Measure([string[]]$Paths, (-not $NoProbe)) }
@@ -998,6 +1083,8 @@ function Write-SweepResult {
 $Script:Jobs     = New-Object 'System.Collections.Generic.List[object]'
 $Script:Deferred = $false
 $Script:FracBase = 0.0     # share of the phase already spent before the queue runs
+$Script:JobFrom  = 0.0     # the running job's slice of the phase: where it starts...
+$Script:JobSpan  = 1.0     # ...and how much of the phase it is
 
 function Send-Progress {
     param([double]$Fraction)
@@ -1015,7 +1102,9 @@ function Invoke-Jobs {
         $n = $jobs.Count
         for ($i = 0; $i -lt $n; $i++) {
             $j = $jobs[$i]
-            Send-Progress ($Script:FracBase + (1 - $Script:FracBase) * ($i / $n))
+            $Script:JobSpan = (1 - $Script:FracBase) / $n
+            $Script:JobFrom = $Script:FracBase + $Script:JobSpan * $i
+            Send-Progress $Script:JobFrom
             try {
                 if ($j.Kind -eq 'contents') { Remove-FolderContents -Path $j.Path -Section $j.Section -ExcludeNames $j.Exclude }
                 else                        { Remove-Folder -Path $j.Path -Section $j.Section }
@@ -1024,6 +1113,30 @@ function Invoke-Jobs {
             }
         }
     } finally { $Script:Deferred = $was }
+}
+
+# Names directly inside $Path that need the full critical / protected checks.
+# Those checks cost a few function calls per entry, which adds up to minutes in
+# a Temp folder with a few hundred thousand loose files, and only these names
+# can ever fail them: $Path itself has already passed Test-IsCriticalPath, so an
+# entry can only be a critical folder itself, or be / contain a protected one.
+function Get-GuardedNames {
+    param([string]$Path)
+    $names  = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
+    # The same folder can be spelled in 8.3 form ("ADMINI~1"): try every form.
+    $forms  = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
+    [void]$forms.Add($Path.TrimEnd('\'))
+    try { [void]$forms.Add([System.IO.Path]::GetFullPath($Path).TrimEnd('\')) } catch {}
+    if ($Script:HasEngine) { foreach ($f in @($forms)) { [void]$forms.Add([Sweep.Engine]::LongName($f)) } }
+    foreach ($guard in (@($Script:CriticalSet) + @($ProtectPaths))) {
+        if (-not $guard) { continue }
+        foreach ($f in $forms) {
+            if ($guard.StartsWith($f + '\', [StringComparison]::OrdinalIgnoreCase)) {
+                [void]$names.Add($guard.Substring($f.Length + 1).Split('\')[0])
+            }
+        }
+    }
+    return ,$names
 }
 
 # Remove everything inside a folder but keep the folder itself.
@@ -1060,11 +1173,14 @@ function Remove-FolderContents {
 
     $targets = New-Object 'System.Collections.Generic.List[string]'
     try { $entries = [System.IO.Directory]::GetFileSystemEntries($Path) } catch { $entries = @() }
+    $guarded = Get-GuardedNames $Path
     foreach ($entry in $entries) {
-        if ($ExcludeNames.Count -gt 0 -and $ExcludeNames -contains [System.IO.Path]::GetFileName($entry)) {
+        $name = [System.IO.Path]::GetFileName($entry)      # knows both \ and /
+        if ($ExcludeNames.Count -gt 0 -and $ExcludeNames -contains $name) {
             Write-Log "  Excluded: $entry" -Level DEBUG
             continue
         }
+        if (-not $guarded.Contains($name)) { $targets.Add($entry); continue }
         if (Test-IsCriticalPath $entry) {
             Write-Log "  Skipped critical: $entry" -Level DEBUG
             continue
@@ -1252,7 +1368,12 @@ function Invoke-WindowsUpdateCacheCleanup {
             $previous[$svc] = $s.Status
             if ($s.Status -eq 'Running') {
                 Write-Log "${prefix}$svc" -Level INFO
-                if (-not $DryRun) { Stop-Service -Name $svc -Force -ErrorAction SilentlyContinue }
+                if (-not $DryRun) {
+                    # Stop-Service waits for ever on a service that is stuck stopping.
+                    Stop-Service -Name $svc -Force -NoWait -ErrorAction SilentlyContinue
+                    try { $s.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(20)) }
+                    catch { Write-Log "$svc did not stop in time - files it holds are skipped." -Level WARN }
+                }
             }
         } catch { Write-Log "Service not found: $svc" -Level DEBUG }
     }
@@ -1269,7 +1390,12 @@ function Invoke-WindowsUpdateCacheCleanup {
             if ($previous.ContainsKey($svc) -and $previous[$svc] -eq 'Running') {
                 Write-Log "${rprefix}$svc" -Level INFO
                 if (-not $DryRun) {
-                    try { Start-Service -Name $svc -ErrorAction Stop }
+                    try {
+                        $s = Get-Service -Name $svc -ErrorAction Stop
+                        if ($s.Status -eq 'StopPending') { try { $s.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(20)) } catch {} }
+                        $s.Refresh()
+                        if ($s.Status -notin @('Running', 'StartPending')) { $s.Start() }     # does not wait
+                    }
                     catch { Write-Log "Could not restart $svc - $($_.Exception.Message)" -Level WARN }
                 }
             }
@@ -1295,21 +1421,6 @@ function Invoke-Dism {
     return [pscustomobject]@{ Code = $LASTEXITCODE; Text = ($lines -join "`n") }
 }
 
-# "Backups and Disabled Features : 3.06 GB" -> bytes
-function Get-DismSize {
-    param([string]$Text, [string]$Label)
-    $m = [regex]::Match($Text, [regex]::Escape($Label) + '\s*:\s*([\d.]+)\s*(bytes|KB|MB|GB|TB)', 'IgnoreCase')
-    if (-not $m.Success) { return [int64]0 }
-    $v = [double]::Parse($m.Groups[1].Value, [System.Globalization.CultureInfo]::InvariantCulture)
-    switch ($m.Groups[2].Value.ToUpper()) {
-        'KB' { $v *= 1KB }
-        'MB' { $v *= 1MB }
-        'GB' { $v *= 1GB }
-        'TB' { $v *= 1TB }
-    }
-    return [int64]$v
-}
-
 # Opt-in (-ComponentCleanup): let Windows remove superseded update components
 # from WinSxS. This is Windows' own cleanup - Sweep never deletes inside WinSxS
 # itself. Afterwards installed updates can no longer be uninstalled.
@@ -1325,15 +1436,10 @@ function Invoke-ComponentStoreCleanup {
     }
 
     if ($DryRun) {
-        Send-AppEvent @{ t = 'note'; msg = 'Analysing the Windows component store (takes a minute or two)' }
-        $r = Invoke-Dism -Arguments @('/Cleanup-Image', '/AnalyzeComponentStore') -Note 'Analysing the Windows component store'
-        if ($r.Code -ne 0) {
-            Write-Log "Component store analysis failed (exit $($r.Code))." -Level WARN
-            return
-        }
-        $bytes = (Get-DismSize $r.Text 'Backups and Disabled Features') + (Get-DismSize $r.Text 'Cache and Temporary Data')
-        Write-Log "Found: Windows component store  (about $(Format-Size $bytes) reclaimable)" -Level INFO
-        Add-Stat -Section $section -Bytes $bytes -Items 1
+        # Asking DISM for the size (/AnalyzeComponentStore) takes minutes and held
+        # up every scan, so the scan leaves it out. The clean reports what it freed.
+        Write-Log "Windows component store: will be cleaned; its size is only known afterwards." -Level INFO
+        Add-Stat -Section $section
         return
     }
 
@@ -1357,8 +1463,15 @@ function Invoke-RecycleBinCleanup {
     Write-Section "Recycle Bin"
     $section = 'Recycle Bin'
 
-    $bins = @($Script:FixedDrives | ForEach-Object { Join-Path $_ '$Recycle.Bin' } |
-              Where-Object { [System.IO.Directory]::Exists($_) })
+    # Clear-RecycleBin empties this account's bin only, so only that one is
+    # measured. FAT drives may keep a single bin that is shared by everyone.
+    $sid  = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    $bins = @(foreach ($drive in $Script:FixedDrives) {
+        $bin = Join-Path $drive '$Recycle.Bin'
+        $own = Join-Path $bin $sid
+        if ([System.IO.Directory]::Exists($own)) { $own }
+        elseif ([System.IO.Directory]::Exists($bin) -and (New-Object System.IO.DriveInfo($drive)).DriveFormat -like '*FAT*') { $bin }
+    })
     Send-AppEvent @{ t = 'note'; msg = 'Measuring the Recycle Bin' }
     # In a scan the total streams to the app as it grows; in a clean it is only
     # needed to report what Clear-RecycleBin freed.
@@ -1377,7 +1490,7 @@ function Invoke-RecycleBinCleanup {
     Send-AppEvent @{ t = 'note'; msg = 'Emptying the Recycle Bin' }
     try {
         Clear-RecycleBin -Force -ErrorAction Stop
-        Add-Stat -Section $section -Bytes $size -Items 1
+        Add-Stat -Section $section -Bytes $size -Items $r.Files
     } catch {
         Write-Log "Clear-RecycleBin failed: $($_.Exception.Message)" -Level WARN
         Add-Stat -Section $section -Errors 1
@@ -1493,8 +1606,15 @@ function Invoke-DevToolCacheCleanup {
     # Only a folder that is clearly an npm cache (it holds npm's _cacache store).
     if ($npmCache) {
         $npmCache = ($npmCache -replace '/', '\').TrimEnd('\')
-        if ($npmCache -match '^[A-Za-z]:\\' -and [System.IO.Directory]::Exists((Join-Path $npmCache '_cacache'))) {
-            Remove-FolderContents -Path $npmCache -Section 'npm Cache'
+        try { $npmCache = [System.IO.Path]::GetFullPath($npmCache).TrimEnd('\') } catch {}
+        if ($Script:HasEngine) { $npmCache = [Sweep.Engine]::LongName($npmCache) }
+        # The default folders are queued whole above: do not count them twice.
+        $default = @("$env:LOCALAPPDATA\npm-cache", "$env:APPDATA\npm-cache") -contains $npmCache
+        if (-not $default -and $npmCache -match '^[A-Za-z]:\\' -and [System.IO.Directory]::Exists((Join-Path $npmCache '_cacache'))) {
+            # A custom folder may hold other things too: npm's own folders only.
+            foreach ($sub in @('_cacache', '_npx', '_logs', '_prebuilds')) {
+                Remove-FolderContents -Path (Join-Path $npmCache $sub) -Section 'npm Cache'
+            }
         }
     }
 
@@ -1526,8 +1646,12 @@ function Invoke-DevToolCacheCleanup {
         Remove-FolderContents -Path "$env:USERPROFILE\.cache\puppeteer"  -Section 'Puppeteer Browsers'
         Remove-FolderContents -Path "$env:USERPROFILE\.cache\hyperframes" -Section 'HyperFrames Cache'
         # Hugging Face models and datasets. The saved login token is kept.
-        $hf = if ($env:HF_HOME) { $env:HF_HOME } else { "$env:USERPROFILE\.cache\huggingface" }
-        Remove-FolderContents -Path $hf -Section 'Hugging Face Cache' -ExcludeNames @('token','stored_tokens')
+        if ($env:HF_HOME) {
+            # Often a general models folder that holds the user's own files as well.
+            foreach ($sub in @('hub', 'xet')) { Remove-FolderContents -Path (Join-Path $env:HF_HOME $sub) -Section 'Hugging Face Cache' }
+        } else {
+            Remove-FolderContents -Path "$env:USERPROFILE\.cache\huggingface" -Section 'Hugging Face Cache' -ExcludeNames @('token','stored_tokens')
+        }
     }
 }
 
@@ -1675,7 +1799,10 @@ function Invoke-AIToolCacheCleanup {
         }
         # Every other Electron app stages its downloaded installer in
         # "%LOCALAPPDATA%\<app>-updater" too (OpenCode, Antigravity, ...).
+        # Sweep's own folder is left alone: it holds the update waiting to be
+        # installed and the file the next small (differential) update builds on.
         Get-ChildItem (Join-Path $u 'AppData\Local') -Directory -Force -Filter '*-updater' -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -ne 'sweep-updater' } |
             ForEach-Object { Remove-FolderContents -Path $_.FullName -Section 'App Updaters' }
 
         # ---- Superseded editor extension versions --------------------------
@@ -1760,7 +1887,15 @@ $Script:IndexSkipDirNames = @(
     '$Recycle.Bin', 'System Volume Information', 'Recovery', 'Config.Msi',
     'Windows', 'Program Files', 'Program Files (x86)', 'WinSxS',
     'Boot', 'EFI', 'PerfLogs', 'MSOCache',
-    'vendor', '.pnpm', '.yarn'
+    'vendor', '.pnpm', '.yarn',
+    # Installed packages, app data and editor extensions: a "build" or "dist" in
+    # there is the program itself (pip, for one, has a package called "build").
+    'site-packages', 'dist-packages', 'AppData', 'ProgramData',
+    '.vscode', '.vscode-insiders', '.cursor', '.windsurf', '.antigravity',
+    # Game libraries, Store apps and old Windows copies: huge, and a "build" or
+    # "dist" folder in there belongs to the program, not to a project.
+    'SteamLibrary', 'steamapps', 'WindowsApps', 'XboxGames', 'Epic Games',
+    'Windows.old', '$WinREAgent', '$Windows.~BT', '$Windows.~WS', 'WpSystem', 'DockerDesktopWSL'
 )
 
 # Build-artifact folder names the scan collects (and does NOT recurse into).
@@ -1773,7 +1908,9 @@ $Script:ArtifactDirNames = @(
 $Script:DriveRootSkipNames = @(
     '$Recycle.Bin', 'System Volume Information', 'Recovery', 'Config.Msi',
     'Windows', 'Program Files', 'Program Files (x86)', 'PerfLogs', 'MSOCache',
-    '.pnpm-store'
+    '.pnpm-store', 'FileHistory', 'WindowsImageBackup',
+    'SteamLibrary', 'steamapps', 'WindowsApps', 'XboxGames', 'Epic Games',
+    'Windows.old', '$WinREAgent', '$Windows.~BT', '$Windows.~WS', 'WpSystem', 'DockerDesktopWSL'
 )
 
 # Default scan roots per user profile and per secondary drive.
@@ -1842,7 +1979,9 @@ function Find-DevArtifactFolders {
             $Root.TrimEnd('\'),
             [string[]]$Script:IndexSkipDirNames,
             [string[]]$Script:ArtifactDirNames,
-            [string[]]@($Script:CriticalSet),
+            # Folders an earlier phase has done, and other scan roots, are not
+            # entered again. (Kept out of CriticalSet: they may be cleaned.)
+            [string[]](@($Script:CriticalSet) + @($Script:ProcessedPaths) + @($Script:ScanRoots)),
             [string[]]@($Script:PersonalPaths),
             [bool]$CollectNodeModules))
     }
@@ -1886,10 +2025,12 @@ function Find-DevArtifactFolders {
 
 # --- Source-control guard -----------------------------------------------------
 # A folder named "build" or "dist" is not always a build output: some projects
-# keep real, committed files there (installer icons in build/, a published
-# dist/). Anything git tracks is source, so such a folder is left alone.
+# keep real files there (installer icons in build/, a published dist/). What git
+# tracks is source, and so is what it neither tracks nor ignores: that has not
+# been committed yet and exists nowhere else. Such a folder is left alone.
 $Script:GitExe        = $null      # '' once we know git is not installed
 $Script:RepoRootCache = @{}
+$Script:ScanRoots     = @()
 
 # The repository a path belongs to (nearest parent holding .git), or $null.
 function Get-GitRepoRoot {
@@ -1907,24 +2048,118 @@ function Get-GitRepoRoot {
     return $root
 }
 
-# True when git tracks at least one file inside $Path. Without git, or outside
-# a repository, nothing can be tracked and the answer is $false.
-function Test-HasTrackedFiles {
-    param([string]$Path)
+# Starts "git ls-files" for some folders of one repository. Nothing is awaited.
+function Start-GitListing {
+    param([string]$Root, [string[]]$Rels, [string[]]$Paths)
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName  = $Script:GitExe
+    # noglob: "[x]" is a plain name. icase: the index may spell a folder differently.
+    # safe.directory: repositories of another account (an old disk, a second user)
+    # are read too. That is only sound because nothing their config names can run:
+    # no fsmonitor here, no fetching below.
+    $psi.Arguments = '--noglob-pathspecs --icase-pathspecs -c core.fsmonitor=false -c safe.directory=* -C "' + ($Root -replace '\\', '/') +
+                     '" ls-files -z -c -o --exclude-standard --directory --no-empty-directory -- ' +
+                     (($Rels | ForEach-Object { '"' + $_ + '"' }) -join ' ')
+    $psi.UseShellExecute        = $false
+    $psi.CreateNoWindow         = $true
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError  = $true
+    $psi.StandardOutputEncoding = New-Object System.Text.UTF8Encoding $false
+    $psi.EnvironmentVariables['GIT_NO_LAZY_FETCH']  = '1'
+    $psi.EnvironmentVariables['GIT_ALLOW_PROTOCOL'] = 'none'
+    $proc = [System.Diagnostics.Process]::Start($psi)
+    return [pscustomobject]@{ Proc = $proc; Rels = $Rels; Paths = $Paths
+                              Out = $proc.StandardOutput.ReadToEndAsync(); Err = $proc.StandardError.ReadToEndAsync() }
+}
+
+# Of the given folders, those that must be kept: path -> reason. Git is asked
+# once per repository (not once per folder), a few repositories at a time.
+# Outside a repository nothing can be tracked. When git cannot answer (it is not
+# installed, fails or hangs) a folder that may hold source is kept.
+function Get-TrackedFolders {
+    param([string[]]$Paths)
+    $keep = New-Object 'System.Collections.Generic.Dictionary[string,string]' ([System.StringComparer]::OrdinalIgnoreCase)
+    if (-not $Paths) { return ,$keep }
+    $unsure    = 'git could not check it'
+    $ambiguous = @('build', 'dist', 'out')      # every other name is always generated
     if ($null -eq $Script:GitExe) {
         $g = Get-Command git.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
         $Script:GitExe = if ($g) { $g.Source } else { '' }
+        $default = Join-Path ([Environment]::GetFolderPath('ProgramFiles')) 'Git\cmd\git.exe'
+        if (-not $g -and [System.IO.File]::Exists($default)) { $Script:GitExe = $default }
     }
-    if (-not $Script:GitExe) { return $false }
-    $root = Get-GitRepoRoot $Path
-    if (-not $root) { return $false }
-    $rel = $Path.Substring($root.Length).TrimStart('\') -replace '\\', '/'
-    if (-not $rel) { return $false }
-    try {
-        $first = & $Script:GitExe --literal-pathspecs -c core.fsmonitor=false -C $root ls-files -- $rel 2>$null |
-                 Select-Object -First 1
-        return [bool]$first
-    } catch { return $false }
+    # A clone or worktree that happens to be called "build": never ours to delete.
+    foreach ($p in $Paths) {
+        if (Test-Path -LiteralPath (Join-Path $p '.git')) { $keep[$p] = 'is a git repository of its own' }
+    }
+    if (-not $Script:GitExe) {
+        foreach ($p in $Paths) {
+            if (-not $keep.ContainsKey($p) -and $ambiguous -contains [System.IO.Path]::GetFileName($p) -and (Get-GitRepoRoot $p)) { $keep[$p] = $unsure }
+        }
+        return ,$keep
+    }
+
+    $byRepo = [ordered]@{}
+    foreach ($p in $Paths) {
+        $root = Get-GitRepoRoot $p
+        if (-not $root) { continue }
+        if (-not $byRepo.Contains($root)) { $byRepo[$root] = New-Object 'System.Collections.Generic.List[string]' }
+        $byRepo[$root].Add($p)
+    }
+
+    # A command line holds 32k characters, so a repository may need several calls.
+    $calls = New-Object 'System.Collections.Generic.List[object]'
+    foreach ($root in $byRepo.Keys) {
+        $rels = @(); $full = @(); $len = 0
+        foreach ($p in $byRepo[$root]) {
+            $rel = $p.Substring($root.Length).TrimStart('\') -replace '\\', '/'
+            if ($full.Count -and $len + $rel.Length -gt 20000) {
+                $calls.Add(@{ Root = $root; Rels = $rels; Paths = $full }); $rels = @(); $full = @(); $len = 0
+            }
+            $rels += $rel; $full += $p; $len += $rel.Length + 3
+        }
+        $calls.Add(@{ Root = $root; Rels = $rels; Paths = $full })
+    }
+
+    $width  = [Math]::Min(6, [Math]::Max(2, [Environment]::ProcessorCount))
+    for ($i = 0; $i -lt $calls.Count; $i += $width) {
+        Send-AppEvent @{ t = 'note'; msg = "Checking which build folders belong to git ($($i + 1) of $($calls.Count))" }
+        $running = @()
+        foreach ($c in $calls.GetRange($i, [Math]::Min($width, $calls.Count - $i))) {
+            try { $running += Start-GitListing -Root $c.Root -Rels $c.Rels -Paths $c.Paths }
+            catch { foreach ($p in $c.Paths) { $keep[$p] = $unsure } }
+        }
+        $clock = [System.Diagnostics.Stopwatch]::StartNew()
+        foreach ($j in $running) {
+            $ok = $false; $text = ''
+            try {
+                $left = [int][Math]::Max(0, 30000 - $clock.ElapsedMilliseconds)
+                if ($j.Proc.WaitForExit($left) -and $j.Out.Wait(5000)) { $ok = ($j.Proc.ExitCode -eq 0); $text = $j.Out.Result }
+                else { try { $j.Proc.Kill() } catch {} }
+            } catch { $ok = $false }
+            if (-not $ok) { foreach ($p in $j.Paths) { $keep[$p] = $unsure }; continue }
+            if (-not $text) { continue }                    # the usual case: nothing tracked
+            $tracked = $text.Split([char]0)
+            $known = $false
+            for ($k = 0; $k -lt $j.Rels.Count; $k++) {
+                $rel = $j.Rels[$k]
+                foreach ($t in $tracked) {
+                    # "node_modules/": a whole folder git does not know. Not
+                    # ignored either, but with such a name it is still generated.
+                    if ($t.Length -eq $rel.Length + 1 -and $t[$rel.Length] -eq '/' -and $t.StartsWith($rel, [StringComparison]::OrdinalIgnoreCase) -and
+                        $ambiguous -notcontains $rel.Substring($rel.LastIndexOf('/') + 1)) { $known = $true; continue }
+                    # A submodule or tracked link is listed as the folder itself.
+                    if ($t.StartsWith($rel, [StringComparison]::OrdinalIgnoreCase) -and ($t.Length -eq $rel.Length -or $t[$rel.Length] -eq '/')) {
+                        $keep[$j.Paths[$k]] = 'holds files tracked by git or not committed yet'
+                        break
+                    }
+                }
+            }
+            # Git found something but no name matched: keep them all, do not guess.
+            if (-not $known -and -not @($j.Paths | Where-Object { $keep.ContainsKey($_) }).Count) { foreach ($p in $j.Paths) { $keep[$p] = $unsure } }
+        }
+    }
+    return ,$keep
 }
 
 # ---------------------------------------------------------------------------
@@ -1939,7 +2174,16 @@ function Invoke-ProjectFolderScan {
     if (-not $ScanPaths -or $ScanPaths.Count -eq 0) {
         $ScanPaths = Get-DefaultScanPaths
     }
-    $ScanPaths = $ScanPaths | Where-Object { Test-Path $_ } | Sort-Object -Unique
+    $ScanPaths = $ScanPaths | Where-Object { Test-Path -LiteralPath $_ } | Sort-Object -Unique
+    # Leave out what an earlier phase has already done (a Temp folder or package
+    # cache on a second drive): walking it again would also count it twice.
+    $ScanPaths = @($ScanPaths | Where-Object {
+        $r = $_.TrimEnd('\'); $done = $false
+        foreach ($p in $Script:ProcessedPaths) {
+            if ($r -ieq $p -or $r.StartsWith($p + '\', [StringComparison]::OrdinalIgnoreCase)) { $done = $true; break }
+        }
+        -not $done })
+    $Script:ScanRoots = @($ScanPaths | ForEach-Object { $_.TrimEnd('\') })
     if (-not $ScanPaths) {
         Write-Log "No project folders detected. Skipping scan." -Level WARN
         return
@@ -1957,6 +2201,7 @@ function Invoke-ProjectFolderScan {
         $root = $roots[$ri]
         Send-Progress (0.5 * $ri / $roots.Count)
         Send-AppEvent @{ t = 'note'; msg = "Indexing $root" }
+        if ($Script:HasEngine -and $AppMode) { [Sweep.Engine]::SetProgress([string]$Script:CurrentPhase, 0.5 * $ri / $roots.Count, 0.5 / $roots.Count) }
         try {
             $found = @(Find-DevArtifactFolders -Root $root -CollectNodeModules:$IncludeNodeModules)
             # Overlapping scan roots must not list (and count) a folder twice.
@@ -1964,7 +2209,7 @@ function Invoke-ProjectFolderScan {
             Write-Log "Indexed $root - $($found.Count) candidate(s)" -Level $(if ($found.Count) { 'INFO' } else { 'DEBUG' })
         } catch {
             Write-Log "Index error on $root - $($_.Exception.Message)" -Level WARN
-        }
+        } finally { if ($Script:HasEngine) { [Sweep.Engine]::ClearSink() } }
     }
     $Script:FracBase = 0.5
     Send-Progress 0.5
@@ -1985,12 +2230,15 @@ function Invoke-ProjectFolderScan {
     }
 
     # Step 3 - queue every candidate; the queue reports progress as it runs.
-    foreach ($c in $candidates) {
+    $wanted = @($candidates | Where-Object {
+        ($removeNodeModules -or [System.IO.Path]::GetFileName($_) -ine 'node_modules') -and -not (Test-IsCriticalPath $_) -and
+        # The program itself: an unpacked Electron app, the Go toolchain's sources.
+        $_ -notmatch '\\resources\\app\\(out|dist|build|node_modules)$' -and $_ -notmatch '\\src\\(go\\build|cmd\\dist)$' })
+    $keep = Get-TrackedFolders -Paths $wanted
+    foreach ($c in $wanted) {
         $name = [System.IO.Path]::GetFileName($c)
-        if ($name -ieq 'node_modules' -and -not $removeNodeModules) { continue }
-        if (Test-IsCriticalPath $c) { continue }
-        if (Test-HasTrackedFiles $c) {
-            Write-Log "Kept (holds files tracked by git): $c" -Level INFO
+        if ($keep.ContainsKey($c)) {
+            Write-Log "Kept ($($keep[$c])): $c" -Level INFO
             continue
         }
 
@@ -2005,7 +2253,7 @@ function Invoke-ProjectFolderScan {
 function Invoke-DockerCleanup {
     if ($NoDocker) { return }
 
-    $docker = Get-Command docker -ErrorAction SilentlyContinue
+    $docker = Get-Command docker -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     if (-not $docker) {
         Write-Log "Docker not installed - skipping." -Level DEBUG
         return
@@ -2013,18 +2261,25 @@ function Invoke-DockerCleanup {
 
     Write-Section "Docker Cleanup"
 
-    # Verify the daemon is reachable
-    try {
-        $null = docker info 2>$null
-        if ($LASTEXITCODE -ne 0) { throw "Docker daemon unavailable" }
-    } catch {
-        Write-Log "Docker daemon not running - skipping." -Level WARN
-        return
-    }
-
+    # A scan reports no size for Docker, so it never has to talk to the daemon
+    # (which can keep a caller waiting forever while Docker Desktop starts).
     if ($DryRun) {
         Write-Log "[DRY] Would run: docker system prune -a -f"  -Level INFO
         Write-Log "[DRY] Would run: docker volume prune -f"     -Level INFO
+        return
+    }
+
+    # Verify the daemon is reachable, without waiting on it for ever.
+    Send-AppEvent @{ t = 'note'; msg = 'Checking Docker' }
+    $ready = $false
+    try {
+        $probe = Start-Process -FilePath $docker.Source -ArgumentList 'info' -WindowStyle Hidden -PassThru -ErrorAction Stop
+        $null = $probe.Handle       # keeps ExitCode readable after the process ends
+        if ($probe.WaitForExit(30000)) { $ready = ($probe.ExitCode -eq 0) }
+        else { try { $probe.Kill() } catch {} }
+    } catch {}
+    if (-not $ready) {
+        Write-Log "Docker daemon not running or not answering - skipping." -Level WARN
         return
     }
 
@@ -2173,6 +2428,8 @@ function Invoke-Main {
         Send-AppEvent @{ t = 'phase'; phase = $phase.Key; index = $idx; total = $phases.Count }
         $Script:Jobs.Clear()
         $Script:FracBase = 0.0
+        $Script:JobFrom  = 0.0
+        $Script:JobSpan  = 1.0
         $Script:Deferred = $true
         try {
             & $phase.Run        # plans the phase: targets are queued, not processed yet
