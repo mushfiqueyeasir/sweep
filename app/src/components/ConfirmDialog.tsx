@@ -30,18 +30,22 @@ export function ConfirmDialog({ cleaner, onClose }: { cleaner: Cleaner; onClose:
   ].filter(Boolean) as string[]
 
   return (
-    <motion.div
-      className="absolute inset-0 z-[60] flex items-center justify-center bg-ink/30 p-3 sm:p-6"
-      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.15 } }}
+    <div
+      className="absolute inset-0 z-[60] flex items-center justify-center p-3 sm:p-6"
       onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}
     >
+      {/* Beside the panel, not around it: a fading parent would switch off the panel's blur. */}
+      <motion.div
+        aria-hidden="true" className="pointer-events-none absolute inset-0 bg-scrim"
+        initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.15 } }}
+      />
       <motion.div
         role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-body"
         initial={{ opacity: 0, y: 26, scale: 0.94 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, y: 12, scale: 0.97, transition: { duration: 0.15 } }}
         transition={{ type: 'spring', stiffness: 340, damping: 28 }}
-        className="max-h-full w-full max-w-[440px] overflow-y-auto rounded-[28px] border border-white bg-white/[0.97] p-5 shadow-[0_40px_100px_-24px_rgb(50_56_90/0.55)] sm:p-7"
+        className="relative max-h-full w-full max-w-[440px] overflow-y-auto rounded-[28px] border frost-deep border-edge bg-surface p-5 shadow-dialog sm:p-7"
       >
         <span className="inline-block" style={{ filter: 'drop-shadow(0 5px 12px rgb(245 168 0 / 0.55))' }}><Bolt size={40} /></span>
         <h2 id="confirm-title" className="mt-3 text-2xl font-semibold tracking-tight">{reclaimable > 0 ? `Clean ${formatBytes(reclaimable)}?` : 'Start cleaning?'}</h2>
@@ -56,14 +60,14 @@ export function ConfirmDialog({ cleaner, onClose }: { cleaner: Cleaner; onClose:
               initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.08 + i * 0.03, ease: EASE }}
               className="flex items-center justify-between rounded-xl px-2.5 py-1.5 text-sm"
             >
-              <span className="flex items-center gap-2.5 text-ink"><Icon size={15} className="text-[#a86e00]" aria-hidden="true" />{title}</span>
+              <span className="flex items-center gap-2.5 text-ink"><Icon size={15} className="text-tile-ink" aria-hidden="true" />{title}</span>
               <span className="font-mono text-xs text-soft">{formatBytes(state.scanTotals[key] ?? 0)}</span>
             </motion.li>
           ))}
         </ul>
 
         {warnings.length > 0 && (
-          <ul className="mt-3 flex flex-col gap-1.5 rounded-2xl bg-[#fff4d1] p-3 text-[13px] leading-snug text-amber">
+          <ul className="mt-3 flex flex-col gap-1.5 rounded-2xl bg-warn p-3 text-[13px] leading-snug text-amber">
             {warnings.map((w) => (
               <li key={w} className="flex gap-2"><TriangleAlert size={14} className="mt-0.5 shrink-0" aria-hidden="true" />{w}</li>
             ))}
@@ -77,6 +81,6 @@ export function ConfirmDialog({ cleaner, onClose }: { cleaner: Cleaner; onClose:
           </Button>
         </div>
       </motion.div>
-    </motion.div>
+    </div>
   )
 }

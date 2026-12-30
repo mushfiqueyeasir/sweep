@@ -44,7 +44,7 @@ export function Ring({ stage, progress, bytes }: { stage: Stage; progress: numbe
         aria-hidden="true"
         className={`absolute -inset-3 rounded-full transition-opacity duration-700 ${busy ? 'fx-pulse' : ''}`}
         style={{
-          background: 'radial-gradient(circle, rgb(255 205 60 / 0.42) 30%, rgb(255 214 90 / 0.2) 48%, rgb(255 214 90 / 0.06) 60%, transparent 70%)',
+          background: 'var(--halo)',
           opacity: busy ? 1 : stage === 'idle' ? 0.45 : 0.85,
         }}
       />
@@ -54,7 +54,7 @@ export function Ring({ stage, progress, bytes }: { stage: Stage; progress: numbe
         <circle cx={C} cy={C} r={164} fill="none" stroke="#f5b000" strokeOpacity="0.6" strokeWidth="1.4" strokeDasharray="2 14" strokeLinecap="round" />
       </svg>
       <svg width={SIZE} height={SIZE} viewBox={`0 0 ${SIZE} ${SIZE}`} className={`absolute inset-0 ${busy ? "fx-spin-rev" : ""}`} aria-hidden="true">
-        <circle cx={C} cy={C} r={154} fill="none" stroke="#ffffff" strokeOpacity="0.95" strokeWidth="1.5" strokeDasharray="60 22 8 22" strokeLinecap="round" />
+        <circle cx={C} cy={C} r={154} fill="none" style={{ stroke: 'var(--orbit)' }} strokeWidth="1.5" strokeDasharray="60 22 8 22" strokeLinecap="round" />
       </svg>
 
       {/* track + progress arc (repaints only when the progress changes) */}
@@ -66,8 +66,8 @@ export function Ring({ stage, progress, bytes }: { stage: Stage; progress: numbe
             <stop offset="1" stopColor="#f5a300" />
           </linearGradient>
         </defs>
-        <circle cx={C} cy={C} r={R} fill="none" stroke="#d5d7e0" strokeWidth={STROKE} />
-        <circle cx={C} cy={C} r={R} fill="none" stroke="#ffffff" strokeOpacity="0.55" strokeWidth={STROKE - 9} />
+        <circle cx={C} cy={C} r={R} fill="none" style={{ stroke: 'var(--track)' }} strokeWidth={STROKE} />
+        <circle cx={C} cy={C} r={R} fill="none" style={{ stroke: 'var(--track-gloss)' }} strokeWidth={STROKE - 9} />
         {/* glow = a wider, fainter copy of the arc; far cheaper than a blur filter */}
         <motion.circle
           cx={C} cy={C} r={R}
@@ -111,9 +111,9 @@ export function Ring({ stage, progress, bytes }: { stage: Stage; progress: numbe
         className="absolute flex flex-col items-center justify-center rounded-full"
         style={{
           inset: C - R + STROKE / 2 + 4,
-          background: 'linear-gradient(160deg, #ffffff 0%, #f5f6fb 55%, #e8eaf3 100%)',
-          border: '1px solid rgb(255 255 255 / 0.9)',
-          boxShadow: '0 18px 40px -14px rgb(70 76 110 / 0.35), inset 0 2px 0 #fff, inset 0 -10px 24px rgb(120 126 160 / 0.12)',
+          background: 'var(--disc)',
+          border: '1px solid var(--disc-edge)',
+          boxShadow: 'var(--disc-shadow)',
         }}
       >
         <div className="mb-1 flex h-9 items-center justify-center">
@@ -123,7 +123,7 @@ export function Ring({ stage, progress, bytes }: { stage: Stage; progress: numbe
                 key="check"
                 initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }}
                 transition={{ type: 'spring', stiffness: 380, damping: 16 }}
-                className="flex size-8 items-center justify-center rounded-full bg-gradient-to-b from-bolt-light to-bolt-deep text-ink shadow-[0_4px_12px_rgb(245_168_0/0.6)]"
+                className="flex size-8 items-center justify-center rounded-full bg-gradient-to-b from-bolt-light to-bolt-deep text-on-bolt shadow-[0_4px_12px_rgb(245_168_0/0.6)]"
               >
                 <Check size={18} strokeWidth={3} aria-hidden="true" />
               </motion.span>

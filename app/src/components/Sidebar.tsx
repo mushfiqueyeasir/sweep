@@ -53,7 +53,7 @@ export function Sidebar({ view, onView, cleaner, updateReady }: { view: View; on
                 <motion.span
                   layoutId="nav-pill"
                   transition={SPRING}
-                  className="absolute inset-0 rounded-2xl border border-white/90 bg-gradient-to-r from-[#fff3c4] via-white/90 to-white/70 shadow-[0_8px_22px_-10px_rgb(245_168_0/0.55),inset_3px_0_0_#ffc61a]"
+                  className="nav-pill absolute inset-0 rounded-2xl"
                 />
               )}
               <Icon size={21} strokeWidth={active ? 2.4 : 1.8} className="relative transition-transform duration-300 ease-out group-hover:-rotate-12 group-hover:scale-110" fill={active && key === 'home' ? 'currentColor' : 'none'} aria-hidden="true" />

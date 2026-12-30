@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { AnimatePresence, animate, motion, stagger } from 'motion/react'
 import { sfx } from './lib/sound'
 import { useCleaner } from './lib/useCleaner'
+import { useTheme } from './lib/theme'
 import { useUpdater } from './lib/useUpdater'
 import { AboutView } from './components/AboutView'
 import { Backdrop, Lightning, ResizeGrips, WindowControls } from './components/Chrome'
@@ -17,6 +18,7 @@ export default function App() {
   const cleaner = useCleaner()
   const { stage, options } = cleaner.state
   const updater = useUpdater(options.autoUpdate)
+  useTheme(options.theme)
   const [view, setView] = useState<View>('home')
   const [confirming, setConfirming] = useState(false)
   const [logFile, setLogFile] = useState<string | null>(null)
@@ -96,7 +98,7 @@ export default function App() {
       ref={shell}
       className={
         'relative flex h-full gap-3 overflow-hidden p-3 max-md:flex-col max-md:gap-2 max-md:p-2 ' +
-        (maximized ? '' : 'rounded-[42px] shadow-[0_6px_18px_-4px_rgb(20_24_50/0.4),0_0_0_1px_rgb(255_255_255/0.55)] max-md:rounded-[32px]')
+        (maximized ? '' : 'rounded-[42px] shadow-shell max-md:rounded-[32px]')
       }
     >
       <Backdrop />

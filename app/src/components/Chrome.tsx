@@ -193,7 +193,7 @@ export function Lightning({ busy, strike }: { busy: boolean; strike: number }) {
   }, [])
 
   return (
-    <div ref={root} aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]">
+    <div ref={root} aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]" style={{ opacity: 'var(--storm)' }}>
       <svg className="gs-storm absolute inset-0 size-full" style={{ opacity: 0.7, willChange: 'opacity' }} viewBox="0 0 850 576" preserveAspectRatio="xMidYMid slice">
         {BOLTS.map((b, i) => (
           <g key={i} fill="none" strokeLinecap="round" strokeLinejoin="round">
@@ -220,7 +220,8 @@ export function Lightning({ busy, strike }: { busy: boolean; strike: number }) {
       {strike > 0 && (
         <motion.div
           key={strike}
-          className="absolute inset-0 bg-[#fff7d6]"
+          className="absolute inset-0"
+          style={{ background: 'var(--flash)' }}
           initial={{ opacity: 0 }}
           animate={{ opacity: [0, 0.8, 0.1, 0.45, 0] }}
           transition={{ duration: 0.9, times: [0, 0.08, 0.2, 0.3, 1] }}

@@ -151,7 +151,7 @@ export function HomeView({ cleaner, onAskClean, onOpenLog }: { cleaner: Cleaner;
               role={notice.kind === 'error' ? 'alert' : 'status'}
               className={cn(
                 'mt-4 flex items-start gap-2.5 rounded-2xl border px-3.5 py-2.5 text-left text-[13px]',
-                notice.kind === 'error' ? 'border-danger/25 bg-danger/10 text-danger' : 'border-white/80 bg-white/60 text-soft',
+                notice.kind === 'error' ? 'border-danger/25 bg-danger/10 text-danger' : 'border-notice-edge bg-notice text-soft',
               )}
             >
               {notice.kind === 'error' ? <TriangleAlert size={15} className="mt-0.5 shrink-0" aria-hidden="true" /> : <Info size={15} className="mt-0.5 shrink-0" aria-hidden="true" />}
@@ -206,14 +206,14 @@ function Details({ cleaner, onClose, onAskClean }: { cleaner: Cleaner; onClose: 
   return (
     <>
       <motion.div
-        className="absolute inset-0 z-30 bg-ink/20"
+        className="absolute inset-0 z-30 bg-scrim-soft"
         initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
         onClick={onClose}
       />
       <motion.aside
         role="dialog" aria-label={done ? 'What was removed' : 'What was found'}
-        className="glass absolute top-12 right-3 bottom-3 z-40 flex w-[min(400px,calc(100%-24px))] flex-col rounded-[28px] text-left"
-        style={{ background: 'linear-gradient(140deg, rgb(255 255 255 / 0.95), rgb(249 249 253 / 0.9))' }}
+        className="glass frost-deep absolute top-12 right-3 bottom-3 z-40 flex w-[min(400px,calc(100%-24px))] flex-col rounded-[28px] text-left"
+        style={{ background: 'var(--glass-sheet)' }}
         initial={{ x: 430, opacity: 0.6 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 430, opacity: 0, transition: { duration: 0.2 } }}
         transition={{ type: 'spring', stiffness: 320, damping: 32 }}
       >
@@ -234,9 +234,9 @@ function Details({ cleaner, onClose, onAskClean }: { cleaner: Cleaner; onClose: 
                 key={key}
                 initial={{ opacity: 0, x: 16 }} animate={{ opacity: on ? 1 : 0.5, x: 0 }}
                 transition={{ delay: 0.05 + i * 0.035, duration: 0.35, ease: EASE }}
-                className="flex items-center gap-3 rounded-2xl px-3 py-2.5 transition-colors hover:bg-white/70"
+                className="flex items-center gap-3 rounded-2xl px-3 py-2.5 transition-colors hover:bg-veil"
               >
-                <span className={cn('flex size-10 shrink-0 items-center justify-center rounded-xl', on ? 'bg-[#fff1bd] text-[#a86e00]' : 'bg-ink/[0.06] text-dim')}>
+                <span className={cn('flex size-10 shrink-0 items-center justify-center rounded-xl', on ? 'bg-tile text-tile-ink' : 'bg-ink/[0.06] text-dim')}>
                   <Icon size={18} aria-hidden="true" />
                 </span>
                 <div className="min-w-0 flex-1">

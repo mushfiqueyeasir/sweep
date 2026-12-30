@@ -1,7 +1,9 @@
 import { AnimatePresence, motion } from 'motion/react'
-import { Boxes, FolderPlus, FolderSearch, HardDriveDownload, MessageSquareX, Moon, PackageMinus, Radar, RefreshCw, ScrollText, Volume2, X, type LucideIcon } from 'lucide-react'
+import { Boxes, FolderPlus, FolderSearch, HardDriveDownload, MessageSquareX, Monitor, Moon, PackageMinus, Palette, Radar, RefreshCw, ScrollText, Sun, Volume2, X, type LucideIcon } from 'lucide-react'
 import { bridge } from '../lib/bridge'
 import { CATEGORIES } from '../lib/categories'
+import { sfx } from '../lib/sound'
+import type { Theme } from '../lib/theme'
 import type { Cleaner } from '../lib/useCleaner'
 import type { Updater } from '../lib/useUpdater'
 import { UpdateCard } from './UpdateCard'
@@ -23,6 +25,19 @@ export function SettingsView({ cleaner, updater }: { cleaner: Cleaner; updater: 
         className="mx-auto flex max-w-[720px] flex-col gap-5"
       >
         <h1 className="text-[clamp(24px,5vw,30px)] font-semibold tracking-tight">Settings</h1>
+
+        <Section title="Appearance">
+          <div className="flex flex-wrap items-center gap-3 p-4 sm:gap-4">
+            <Tile icon={Palette} />
+            <div className="min-w-[180px] flex-1">
+              <h3 id="theme-label" className="text-sm font-semibold">Theme</h3>
+              <p className="mt-0.5 text-[13px] leading-relaxed text-soft">
+                {o.theme === 'system' ? 'Follows the light or dark setting of Windows.' : `Always ${o.theme}.`}
+              </p>
+            </div>
+            <ThemePicker value={o.theme} onChange={(theme) => setOption({ theme })} />
+          </div>
+        </Section>
 
         <Section title="What to clean">
           {CATEGORIES.map((c) => (
@@ -98,6 +113,36 @@ export function SettingsView({ cleaner, updater }: { cleaner: Cleaner; updater: 
   )
 }
 
+const THEME_CHOICES: { value: Theme; label: string; icon: LucideIcon }[] = [
+  { value: 'light', label: 'Light', icon: Sun },
+  { value: 'dark', label: 'Dark', icon: Moon },
+  { value: 'system', label: 'System', icon: Monitor },
+]
+
+/** Real radio buttons underneath, so arrow keys and screen readers just work. */
+function ThemePicker({ value, onChange }: { value: Theme; onChange: (t: Theme) => void }) {
+  return (
+    <div role="radiogroup" aria-labelledby="theme-label" className="flex h-10 items-center rounded-full bg-ink/[0.06] p-1 text-[13px] font-medium">
+      {THEME_CHOICES.map(({ value: v, label, icon: Icon }) => (
+        <label
+          key={v}
+          className={cn(
+            'relative flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 whitespace-nowrap transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-bolt-deep',
+            value === v ? 'bg-thumb text-ink shadow-[0_1px_3px_rgb(0_0_0/0.15)]' : 'text-soft hover:text-ink',
+          )}
+        >
+          <input
+            type="radio" name="theme" value={v} checked={value === v}
+            onChange={() => { sfx.tap(); onChange(v) }}
+            className="absolute inset-0 cursor-pointer appearance-none focus-visible:outline-none"
+          />
+          <Icon size={14} aria-hidden="true" /> {label}
+        </label>
+      ))}
+    </div>
+  )
+}
+
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section>
@@ -109,7 +154,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 function Tile({ icon: Icon, danger }: { icon: LucideIcon; danger?: boolean }) {
   return (
-    <span className={cn('flex size-10 shrink-0 items-center justify-center rounded-xl', danger ? 'bg-danger/10 text-danger' : 'bg-[#fff1bd] text-[#a86e00]')}>
+    <span className={cn('flex size-10 shrink-0 items-center justify-center rounded-xl', danger ? 'bg-danger/10 text-danger' : 'bg-tile text-tile-ink')}>
       <Icon size={18} aria-hidden="true" />
     </span>
   )

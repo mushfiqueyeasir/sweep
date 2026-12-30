@@ -24,9 +24,10 @@ for you to press **Clean Now**.
 
 - **Home**: the gauge, one button, and "Review what was found" to switch
   individual categories on or off.
-- **Settings**: categories, deep-clean extras (node_modules, AI chat
-  history, downloaded models, old Windows update files, hibernation),
-  project folders, sounds, scan-on-launch, and **Updates**.
+- **Settings**: light, dark or system theme, categories, deep-clean extras
+  (node_modules, AI chat history, downloaded models, old Windows update
+  files, hibernation), project folders, sounds, scan-on-launch, and
+  **Updates**.
 - **About**: lifetime freed, drives, admin status, "Add desktop shortcut".
 
 The app is not code-signed. Windows SmartScreen shows an "unknown

@@ -11,7 +11,7 @@ const LINE = /^\[(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})\] \[(INFO|WARN|ERROR|OK
 
 const TONE: Record<Level, string> = {
   INFO: 'text-ink/80',
-  OK: 'text-[#15803d]',
+  OK: 'text-ok-ink',
   WARN: 'text-amber',
   ERROR: 'text-danger',
   DEBUG: 'text-dim',
@@ -88,18 +88,22 @@ export function LogViewer({ path, onClose }: { path: string; onClose: () => void
   const file = path.split(/[\\/]/).pop()
 
   return (
-    <motion.div
-      className="absolute inset-0 z-[60] flex items-center justify-center bg-ink/30 p-3 sm:p-6"
-      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.15 } }}
+    <div
+      className="absolute inset-0 z-[60] flex items-center justify-center p-3 sm:p-6"
       onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}
     >
+      {/* Beside the panel, not around it: a fading parent would switch off the panel's blur. */}
+      <motion.div
+        aria-hidden="true" className="pointer-events-none absolute inset-0 bg-scrim"
+        initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.15 } }}
+      />
       <motion.div
         role="dialog" aria-modal="true" aria-labelledby="log-title"
         initial={{ opacity: 0, y: 26, scale: 0.96 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, y: 12, scale: 0.98, transition: { duration: 0.15 } }}
         transition={{ type: 'spring', stiffness: 340, damping: 30 }}
-        className="no-drag flex h-full max-h-[640px] w-full max-w-[860px] flex-col overflow-hidden rounded-[28px] border border-white bg-white/[0.98] shadow-[0_40px_100px_-24px_rgb(50_56_90/0.55)]"
+        className="no-drag relative flex h-full max-h-[640px] w-full max-w-[860px] flex-col overflow-hidden rounded-[28px] border frost-deep border-edge bg-surface shadow-dialog"
       >
         <header className="flex items-start justify-between gap-3 px-5 pt-5 pb-3 sm:px-6">
           <div className="min-w-0">
@@ -127,7 +131,7 @@ export function LogViewer({ path, onClose }: { path: string; onClose: () => void
                 key={f.key}
                 aria-pressed={filter === f.key}
                 onClick={() => setFilter(f.key)}
-                className={cn('h-8 rounded-full px-3 whitespace-nowrap transition-colors', filter === f.key ? 'bg-white text-ink shadow-[0_1px_3px_rgb(0_0_0/0.15)]' : 'text-soft hover:text-ink')}
+                className={cn('h-8 rounded-full px-3 whitespace-nowrap transition-colors', filter === f.key ? 'bg-thumb text-ink shadow-[0_1px_3px_rgb(0_0_0/0.15)]' : 'text-soft hover:text-ink')}
               >
                 {f.label}{f.key === 'issues' && issues > 0 ? ` (${issues})` : ''}
               </button>
@@ -142,7 +146,7 @@ export function LogViewer({ path, onClose }: { path: string; onClose: () => void
             <p className="px-4 py-6 text-center font-sans text-sm text-soft">{lines.length === 0 ? 'The log is empty.' : 'Nothing in the log matches.'}</p>
           )}
           {rows.map((l, i) => (
-            <div key={i} className={cn('flex gap-3 px-4 hover:bg-white/70', l.level === 'SECTION' && i > 0 && 'mt-2')}>
+            <div key={i} className={cn('flex gap-3 px-4 hover:bg-veil', l.level === 'SECTION' && i > 0 && 'mt-2')}>
               <span className="w-[58px] shrink-0 text-dim">{l.time}</span>
               <span className={cn('min-w-0 flex-1 break-words whitespace-pre-wrap', l.level ? TONE[l.level] : 'text-ink/80')}>
                 {(l.level === 'WARN' || l.level === 'ERROR') && <span className="mr-1.5 font-semibold">{l.level}</span>}
@@ -170,6 +174,6 @@ export function LogViewer({ path, onClose }: { path: string; onClose: () => void
           </div>
         </footer>
       </motion.div>
-    </motion.div>
+    </div>
   )
 }

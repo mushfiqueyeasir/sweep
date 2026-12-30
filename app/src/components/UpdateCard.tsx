@@ -59,7 +59,7 @@ export function UpdateCard({ updater, busy }: { updater: Updater; busy: boolean 
       <div className="flex flex-wrap items-center gap-3 sm:gap-4">
         <span className={cn(
           'flex size-10 shrink-0 items-center justify-center rounded-xl',
-          status === 'error' ? 'bg-danger/10 text-danger' : status === 'current' ? 'bg-ok/15 text-[#15803d]' : 'bg-[#fff1bd] text-[#a86e00]',
+          status === 'error' ? 'bg-danger/10 text-danger' : status === 'current' ? 'bg-ok/15 text-ok-ink' : 'bg-tile text-tile-ink',
         )}>
           <Icon size={18} aria-hidden="true" className={status === 'checking' ? 'animate-spin' : undefined} />
         </span>

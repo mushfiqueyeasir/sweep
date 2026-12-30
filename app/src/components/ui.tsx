@@ -50,7 +50,7 @@ export function Button({ variant = 'ghost', size = 'md', className, children, di
       className={cn(
         'relative inline-flex items-center justify-center gap-2.5 overflow-hidden rounded-full font-semibold whitespace-nowrap transition-[background,box-shadow,opacity] duration-200',
         size === 'lg' ? 'h-[58px] px-9 text-[17px]' : 'h-10 px-5 text-sm',
-        variant === 'primary' && 'sheen bg-gradient-to-b from-bolt-light via-bolt to-bolt-deep text-ink shadow-bolt',
+        variant === 'primary' && 'sheen bg-gradient-to-b from-bolt-light via-bolt to-bolt-deep text-on-bolt shadow-bolt',
         variant === 'ghost' && 'glass-soft text-ink hover:brightness-105',
         variant === 'danger' && 'border border-danger/25 bg-danger/10 text-danger hover:bg-danger/15',
         disabled && 'opacity-50 saturate-50',

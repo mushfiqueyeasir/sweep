@@ -7,24 +7,38 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        ink: '#1b1e28',
-        soft: '#5f6575',
-        dim: '#8a90a0',
-        line: 'rgb(24 28 45 / 0.08)',
-        'line-strong': 'rgb(24 28 45 / 0.14)',
+        // Values live in src/index.css, once for light and once for dark.
+        ink: 'rgb(var(--ink) / <alpha-value>)',
+        soft: 'rgb(var(--soft) / <alpha-value>)',
+        dim: 'rgb(var(--dim) / <alpha-value>)',
+        line: 'var(--line)',
+        edge: 'var(--edge)',               // the bright rim of raised things
+        veil: 'var(--veil)',               // rows under the cursor
+        notice: 'var(--notice)',
+        'notice-edge': 'var(--notice-edge)',
+        thumb: 'var(--thumb)',             // the selected part of a segmented control
+        scrim: 'var(--scrim)',             // behind dialogs
+        'scrim-soft': 'var(--scrim-soft)',
+        tile: 'var(--tile)',
+        'tile-ink': 'var(--tile-ink)',
+        warn: 'var(--warn)',
+        'on-bolt': '#1b1e28',              // text on gold: dark in both themes
         bolt: '#ffc61a',
         'bolt-light': '#ffdf52',
         'bolt-deep': '#f5a800',
         ok: '#22c55e',
-        danger: '#dc3b41',
-        amber: '#a15c00',
+        'ok-ink': 'var(--ok-ink)',
+        danger: 'rgb(var(--danger) / <alpha-value>)',
+        amber: 'rgb(var(--amber) / <alpha-value>)',
       },
       fontFamily: {
         sans: ['Inter Variable', 'Segoe UI Variable', 'Segoe UI', 'system-ui', 'sans-serif'],
         mono: ['JetBrains Mono Variable', 'Cascadia Code', 'Consolas', 'monospace'],
       },
+      backgroundImage: { surface: 'var(--surface)' }, // dialogs
       boxShadow: {
-        glass: '0 1px 0 rgb(255 255 255 / 0.9) inset, 0 10px 30px -12px rgb(60 66 100 / 0.22)',
+        dialog: 'var(--shadow-dialog)',
+        shell: 'var(--shadow-shell)',
         bolt: '0 14px 34px -10px rgb(245 168 0 / 0.65), 0 2px 0 rgb(255 255 255 / 0.55) inset, 0 -3px 8px rgb(214 140 0 / 0.35) inset',
       },
     },

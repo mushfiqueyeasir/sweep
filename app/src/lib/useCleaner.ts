@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react'
 import { bridge } from './bridge'
 import { CATEGORIES, PHASE_KEYS } from './categories'
+import { isTheme, type Theme } from './theme'
 import type { DriveDelta, Layout, LogLevel, PhaseKey, RunEvent, SysInfo } from './types'
 
 export type Stage = 'idle' | 'scanning' | 'scanned' | 'cleaning' | 'done'
@@ -26,6 +27,7 @@ export interface Options {
   autoScan: boolean
   /** Look for a new version each time the app opens. */
   autoUpdate: boolean
+  theme: Theme
 }
 
 interface State {
@@ -90,7 +92,7 @@ function init(): State {
   const defaults = Object.fromEntries(CATEGORIES.map((c) => [c.key, c.defaultOn])) as Record<PhaseKey, boolean>
   const baseOptions: Options = {
     includeNodeModules: false, includeAIHistory: false, includeDownloads: false, componentCleanup: false, disableHibernation: false,
-    verbose: false, scanPaths: [], sound: true, autoScan: true, autoUpdate: true,
+    verbose: false, scanPaths: [], sound: true, autoScan: true, autoUpdate: true, theme: 'system',
   }
   const prefs = loadJson<{ enabled: Record<PhaseKey, boolean>; options: Options }>(PREFS_KEY, {
     enabled: defaults,
@@ -100,7 +102,10 @@ function init(): State {
     stage: 'idle',
     enabled: { ...defaults, ...prefs.enabled },
     // Destructive extras never persist as "on" across launches.
-    options: { ...baseOptions, ...prefs.options, ...ONE_SHOT },
+    options: {
+      ...baseOptions, ...prefs.options, ...ONE_SHOT,
+      theme: isTheme(prefs.options?.theme) ? prefs.options.theme : baseOptions.theme,
+    },
     sections: {},
     scanTotals: {},
     status: blankStatus(),
